@@ -31,7 +31,7 @@ form.addEventListener('submit',async e=>{
   const response=await fetch('https://formsubmit.co/ajax/info@skunkworksau.com',{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify(payload),signal:controller.signal});
   if(!response.ok)throw new Error('service-unavailable');const data=await response.json();
   if(data.success!==true&&data.success!=='true')throw new Error('not-accepted');
-  completed=true;result.textContent=isVisit?'Thanks — your check-up request has been sent. We will contact you to agree a visit time.':'Thanks — your enquiry has been sent. We will get back to you to discuss the next step.';result.hidden=false;result.focus();submit.textContent='Enquiry sent';
+  completed=true;result.textContent=isVisit?'Thanks — your check-up request has been sent. We will contact you to agree a meeting time.':'Thanks — your enquiry has been sent. We will get back to you to discuss the next step.';result.hidden=false;result.focus();submit.textContent='Enquiry sent';
  }catch(error){
   errors.textContent=error.name==='AbortError'?'We could not confirm delivery. Your details are still here. Please call 0493 240 070 or email info@skunkworksau.com before trying again.':'Your enquiry could not be confirmed. Your details are still here. Please try again, call 0493 240 070 or email info@skunkworksau.com.';
   submit.disabled=false;submit.textContent=originalLabel;
