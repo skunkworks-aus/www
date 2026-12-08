@@ -26,15 +26,15 @@ form.addEventListener('submit',async e=>{
  if(isVisit)payload.time=String(v.get('time'));
  if(/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contact))payload._replyto=contact;
  sending=true;submit.disabled=true;submit.textContent='Sending…';form.setAttribute('aria-busy','true');
- const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),20000);
+ const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),60000),slow=setTimeout(()=>{submit.textContent='Still sending, this can take a minute…'},8000);
  try{
   const response=await fetch('https://formsubmit.co/ajax/info@skunkworksau.com',{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify(payload),signal:controller.signal});
   if(!response.ok)throw new Error('service-unavailable');const data=await response.json();
   if(data.success!==true&&data.success!=='true')throw new Error('not-accepted');
   completed=true;result.textContent=isVisit?'Thanks — your check-up request has been sent. We will contact you to agree a meeting time.':'Thanks — your enquiry has been sent. We will get back to you to discuss the next step.';result.hidden=false;result.focus();submit.textContent='Enquiry sent';
  }catch(error){
-  errors.textContent=error.name==='AbortError'?'We could not confirm delivery. Your details are still here. Please email info@skunkworksau.com before trying again.':'Your enquiry could not be confirmed. Your details are still here. Please try again in a few minutes or email info@skunkworksau.com.';
+  errors.textContent=error.name==='AbortError'?'We could not confirm delivery, but your enquiry may still have arrived, so please do not send it again straight away. If you do not hear from us within a few days, email info@skunkworksau.com.':'Your enquiry could not be confirmed. Your details are still here. Please try again in a few minutes or email info@skunkworksau.com.';
   submit.disabled=false;submit.textContent=originalLabel;
- }finally{clearTimeout(timeout);sending=false;form.removeAttribute('aria-busy')}
+ }finally{clearTimeout(timeout);clearTimeout(slow);sending=false;form.removeAttribute('aria-busy')}
 });
 })();
