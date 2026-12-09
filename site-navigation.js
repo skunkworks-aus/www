@@ -21,16 +21,16 @@ form.addEventListener('submit',async e=>{
  if(missing){errors.textContent='Please enter your name, a way to contact you and a short message.';missing.focus();return;}
  const v=new FormData(form);if(v.get('_honey'))return;
  const contact=String(v.get('contact')).trim(),isVisit=topic.value==='Free check-up';
- const payload={name:String(v.get('name')).trim(),contact,message:String(v.get('message')).trim()||'Please contact me to discuss a free tech check-up.',topic:topic.value,_subject:isVisit?'Free tech check-up request':'Skunkworks enquiry — '+topic.value,_template:'table',_honey:''};
- if(v.get('business')?.trim())payload.business=String(v.get('business')).trim();
- if(isVisit)payload.time=String(v.get('time'));
- if(/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contact))payload._replyto=contact;
+ const fields={name:String(v.get('name')).trim(),contact,message:String(v.get('message')).trim()||'Please contact me to discuss a free tech check-up.',topic:topic.value};
+ if(v.get('business')?.trim())fields.business=String(v.get('business')).trim();
+ if(isVisit)fields.time=String(v.get('time'));
+ const payload={form:'enquiry',page:location.pathname,fields,_honey:''};
  sending=true;submit.disabled=true;submit.textContent='Sending…';form.setAttribute('aria-busy','true');
- const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),20000);
+ const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),30000);
  try{
-  const response=await fetch('https://formsubmit.co/ajax/info@skunkworksau.com',{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify(payload),signal:controller.signal});
+  const response=await fetch('https://forms.skunkworksau.com/api/submit',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload),signal:controller.signal});
   if(!response.ok)throw new Error('service-unavailable');const data=await response.json();
-  if(data.success!==true&&data.success!=='true')throw new Error('not-accepted');
+  if(data.success!==true)throw new Error('not-accepted');
   completed=true;result.textContent=isVisit?'Thanks — your check-up request has been sent. We will contact you to agree a meeting time.':'Thanks — your enquiry has been sent. We will get back to you to discuss the next step.';result.hidden=false;result.focus();submit.textContent='Enquiry sent';
  }catch(error){
   errors.textContent=error.name==='AbortError'?'We could not confirm delivery. Your details are still here. Please email info@skunkworksau.com before trying again.':'Your enquiry could not be confirmed. Your details are still here. Please try again in a few minutes or email info@skunkworksau.com.';
