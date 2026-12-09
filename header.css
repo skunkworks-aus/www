@@ -1,12 +1,12 @@
 :root{--site-bg:#0b0b0c;--site-header-bg:#111111f5;--site-panel:#131315;--site-raised:#1a1a1d;--site-text:#ededea;--site-muted:#a3a3a0;--site-dim:#8a8a87;--site-secondary:#b8b8b4;--site-line:#ffffff25;--site-line-soft:#ffffff18;--site-line-strong:#ffffff45;--site-hover:#ffffff0b;--site-hover-soft:#ffffff05;--site-error:#f0b3b3}
 :root[data-theme=light]{color-scheme:light;--site-bg:#fafaf8;--site-header-bg:#fafaf8f5;--site-panel:#f0f0ed;--site-raised:#ffffff;--site-text:#171719;--site-muted:#555550;--site-dim:#62625d;--site-secondary:#494945;--site-line:#17171925;--site-line-soft:#17171918;--site-line-strong:#17171965;--site-hover:#1717190b;--site-hover-soft:#17171905;--site-error:#9c2929;--canvas:var(--site-bg);--panel:var(--site-panel);--text:var(--site-text);--text-2:var(--site-muted);--text-3:var(--site-dim);--line:var(--site-line);--line-strong:var(--site-line-strong)}
 :root[data-theme=light] :focus-visible{outline-color:#171719}
-:root[data-theme=light] .site-footer .brand img{filter:invert(1)}
+:root[data-theme=light] .site-footer .brand img,:root[data-theme=light] .brand-header .brand img{filter:invert(1)}
 .site-header.brand-header{height:70px;min-height:70px;padding:0 20px;gap:12px;position:sticky;top:0;z-index:40;background:var(--site-header-bg);border-bottom:1px solid var(--site-line);isolation:isolate}
 .brand-header .brand{gap:11px;font-size:18px;line-height:1.15;flex:none;margin:0;color:var(--site-text)}
 .brand-header .brand strong{font-weight:700;letter-spacing:-.035em}
 .brand-header .brand small{display:block;margin-top:4px;font:11px/1.2 Geist,Arial,sans-serif;letter-spacing:0;color:var(--site-muted)}
-.brand-header .brand-mark{display:flex;align-items:center;justify-content:center;width:34px;height:34px;background:#050505;flex:none;padding:6px}
+.brand-header .brand-mark{display:flex;align-items:center;justify-content:center;width:30px;height:30px;background:transparent;flex:none;padding:0}
 .brand-header .brand img{display:block;width:100%;height:auto}
 .header-space{flex:1;min-width:0}
 .brand-header .header-icon{display:inline-flex;align-items:center;justify-content:center;width:40px;height:44px;min-height:44px;padding:8px;border:0;border-radius:4px;background:transparent;color:var(--site-text);flex:none;cursor:pointer;font:22px/1 Geist}
