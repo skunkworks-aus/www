@@ -23,6 +23,7 @@ form.addEventListener('submit',async e=>{
  const contact=String(v.get('contact')).trim(),isVisit=topic.value==='Free check-up';
  const fields={name:String(v.get('name')).trim(),contact,message:String(v.get('message')).trim()||'Please contact me to discuss a free tech check-up.',topic:topic.value};
  if(v.get('business')?.trim())fields.business=String(v.get('business')).trim();
+ if(v.get('partner')?.trim())fields.partner=String(v.get('partner')).trim().slice(0,60);
  if(isVisit)fields.time=String(v.get('time'));
  const payload={form:'enquiry',page:location.pathname,fields,_honey:''};
  sending=true;submit.disabled=true;submit.textContent='Sending…';form.setAttribute('aria-busy','true');

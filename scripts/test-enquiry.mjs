@@ -42,3 +42,5 @@ test('repeated clicks during an in-flight request cannot send twice',async()=>{
 test('blank required values and honeypot entries are not sent',async()=>{
  const s=setup();s.fields.name.value='   ';await s.send();assert.equal(s.calls.length,0);assert.equal(s.fields.name.focused,true);s.fields.name.value='Test';s.fields._honey.value='bot';await s.send();assert.equal(s.calls.length,0);
 });
+test('a referring partner is sent with the check-up request',async()=>{const s=setup({book:true});s.fields.partner={value:' jane-smith '};await s.send();assert.equal(s.calls[0].payload.fields.partner,'jane-smith')});
+test('no partner field means no partner is sent',async()=>{const s=setup({book:true});await s.send();assert.equal(s.calls[0].payload.fields.partner,undefined)});

@@ -13,3 +13,10 @@ See `FEATURE-PRESERVATION.md` for the merge inventory and rollback approach.
 Run `node --test scripts/test-enquiry.mjs` to verify enquiry success, failure, duplicate-send prevention and topic/contact handling without sending email. The native form action provides a non-JavaScript fallback; AJAX stays on the page. Never report delivery on an unsuccessful provider response.
 
 The shared reference-style header uses `header.css`, `header.js` and the early `theme.js` preference loader. It includes a navigation drawer, Resources, local page search, a remembered light/dark setting, contact choices and ecosystem links. Theme colors in the page styles use `--site-*` variables; theme-sync source files remain unchanged. Projects remains hidden.
+
+## Sales partner recruitment and referrals
+
+- `careers/sales.html` is the recruitment landing page used in social posts (share image `assets/og-careers.jpg`, 1200×630). `/sales.html`, `/forms/sales.html` and `/careers/` forward to it. After a successful application `site-form.js` moves to `careers/applied.html` (set by `data-next` on the form). Add `?utm_source=facebook&utm_campaign=name` to ad links and the campaign is saved with the application.
+- Partner links: any page with `?ref=partner-code` (for example `checkup.html?ref=jane-smith`) makes `referral.js` remember the code in this browser for 30 days and fill it into the "Referred by" field on the booking and contact forms.
+- `forms/checkup-notes.html` (noindex) is what partners fill in during a free tech check-up call.
+- These forms need the matching fields in `skunkworks-aus/forms-api` (`src/lib/forms.js`); release that first.

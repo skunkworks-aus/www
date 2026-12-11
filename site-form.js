@@ -20,6 +20,7 @@ document.querySelectorAll('form[data-site-form]').forEach(form=>{
    if(!response.ok)throw new Error('service-unavailable');const data=await response.json();
    if(data.success!==true)throw new Error('not-accepted');
    completed=true;result.textContent=d.success;result.hidden=false;result.focus();submit.textContent=d.sentLabel||'Sent';
+   if(d.next)setTimeout(()=>location.assign(d.next),1500);
   }catch(error){
    errors.textContent=error.name==='AbortError'?'We could not confirm delivery. Your answers are still here. Please email info@skunkworksau.com before trying again.':'Your form could not be confirmed. Your answers are still here. Please try again in a few minutes or email info@skunkworksau.com.';
    submit.disabled=false;submit.textContent=originalLabel;
