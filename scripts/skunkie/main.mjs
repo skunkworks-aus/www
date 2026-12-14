@@ -251,12 +251,13 @@ const start = image => {
     stage.classList.add('is-away');
   };
   new IntersectionObserver(([entry]) => { heroVisible = entry.isIntersecting; }).observe(stage);
-  // He leaves once the reader has scrolled a good way down (the home page is short), and goes home near the top.
+  // He leaves as the hero scrolls away, and goes home when it comes back.
   const onScroll = () => {
     measure();
-    // leave partway down, so on a phone you can still scroll him into view and tap him
-    const max = document.documentElement.scrollHeight - innerHeight;
-    const next = away ? scrollY > Math.max(16, max * .35) : scrollY > Math.max(48, max * .6);
+    // leave once the hero is on its way off the top of the screen, so you can still scroll him into view and tap him
+    const max = document.documentElement.scrollHeight - innerHeight, box = hit.getBoundingClientRect();
+    const leaveAt = Math.max(48, Math.min(max * .8, box.top + scrollY + box.height / 2 - innerHeight * .3));
+    const next = away ? scrollY > leaveAt * .6 : scrollY > leaveAt;
     if (next !== away) { away = next; leap(away ? 1 : -1); }
   };
   addEventListener('scroll', onScroll, {passive: true});
