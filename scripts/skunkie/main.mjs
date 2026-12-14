@@ -12,18 +12,54 @@ const SETS = {turn: [0, 1, 2, 3, 4, 5, 6, 7], dance: [8, 9, 10, 11, 12, 13], sli
 const stage = document.querySelector('.skunkie-stage');
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const hit = stage?.querySelector('.skunkie-hit');
-// Tap Skunkie and he asks what you need, with three places to go.
-const CHOICES = [
-  ['A new website', 'websites.html'],
-  ['Automate my admin', 'automation.html'],
-  ['Talk to someone', 'contact.html'],
+// Tap Skunkie and he asks what you need, with three places to go. "None of the above"
+// shows the next set of three, and after the last set it starts again.
+const CHOICE_SETS = [
+  {ask: 'Hi! What do you need?', choices: [
+    ['A new website', 'websites.html'],
+    ['Automate my admin', 'automation.html'],
+    ['Talk to someone', 'contact.html'],
+  ]},
+  {ask: 'No worries. How about these?', choices: [
+    ['Fix my computers and email', 'business-it.html'],
+    ['A free tech check-up', 'checkup.html'],
+    ['I have a question', 'services.html#faq'],
+  ]},
+  {ask: 'Hmm, maybe one of these?', choices: [
+    ['Meet Luca', 'about.html'],
+    ['Shop the store', 'https://store.skunkworksau.com/'],
+    ['Join the team', 'careers/sales.html'],
+  ]},
 ];
-let menu = null, opener = null, openedAt = 0;
+let menu = null, opener = null, anchor = null, openedAt = 0, setIndex = 0;
 const closeAsk = () => {
   if (!menu?.classList.contains('is-on')) return;
   menu.classList.remove('is-on');
   opener?.setAttribute('aria-expanded', 'false');
-  opener = null;
+  opener = anchor = null;
+};
+// beside the tapped Skunkie where there is room, and always on screen
+const place = () => {
+  const box = anchor.getBoundingClientRect(), m = menu.getBoundingClientRect(), gap = 10;
+  let left = box.left + box.width * .62, side = 'right';
+  if (left + m.width > innerWidth - gap) { left = box.left - m.width - gap; side = 'left'; }
+  left = Math.max(gap, Math.min(innerWidth - m.width - gap, left));
+  const top = Math.max(gap, Math.min(innerHeight - m.height - gap, box.top + box.height * .08));
+  menu.dataset.side = side;
+  menu.style.left = left + 'px';
+  menu.style.top = top + 'px';
+};
+const fill = i => {
+  setIndex = i % CHOICE_SETS.length;
+  const {ask, choices} = CHOICE_SETS[setIndex];
+  menu.querySelector('.skunkie-ask-q').textContent = ask;
+  const list = menu.querySelector('ul');
+  list.replaceChildren(...choices.map(([label, href]) => {
+    const li = document.createElement('li'), a = document.createElement('a');
+    a.href = href; a.textContent = label;
+    li.append(a);
+    return li;
+  }));
 };
 const buildAsk = () => {
   menu = document.createElement('div');
@@ -32,38 +68,37 @@ const buildAsk = () => {
   menu.setAttribute('aria-label', 'Skunkie asks what you need');
   const q = document.createElement('p');
   q.className = 'skunkie-ask-q';
-  q.textContent = 'Hi! What do you need?';
+  q.setAttribute('aria-live', 'polite');
   const list = document.createElement('ul');
-  for (const [label, href] of CHOICES) {
-    const li = document.createElement('li'), a = document.createElement('a');
-    a.href = href; a.textContent = label;
-    li.append(a); list.append(li);
-  }
-  menu.append(q, list);
+  const more = document.createElement('button');
+  more.type = 'button';
+  more.className = 'skunkie-ask-more';
+  more.textContent = 'None of the above';
+  more.addEventListener('click', () => {
+    fill(setIndex + 1);
+    menu.classList.remove('is-reroll'); void menu.offsetWidth; menu.classList.add('is-reroll');
+    place();
+    menu.querySelector('a').focus({preventScroll: true});
+  });
+  menu.append(q, list, more);
   document.body.append(menu);
   addEventListener('keydown', e => { if (e.key === 'Escape' && menu.classList.contains('is-on')) { const o = opener; closeAsk(); o?.focus?.(); } });
   addEventListener('pointerdown', e => { if (!menu.contains(e.target) && !opener?.contains(e.target)) closeAsk(); });
   addEventListener('scroll', () => { if (Math.abs(scrollY - openedAt) > 40) closeAsk(); }, {passive: true});  // a nudge is fine
   addEventListener('resize', closeAsk);
 };
-// open the question next to whichever Skunkie was tapped: beside him where there is room
 const ask = (el, from = el) => {
   if (!menu) buildAsk();
   if (opener === el && menu.classList.contains('is-on')) { closeAsk(); return; }
   closeAsk();
-  opener = el;
+  opener = el; anchor = from;
   openedAt = scrollY;
   el.setAttribute('aria-expanded', 'true');
+  fill(0);  // each time he is tapped, he starts with the first question
+  menu.classList.remove('is-reroll');
   menu.style.left = menu.style.top = '0px';
   menu.classList.add('is-on');
-  const box = from.getBoundingClientRect(), m = menu.getBoundingClientRect(), gap = 10;
-  let left = box.left + box.width * .62, side = 'right';
-  if (left + m.width > innerWidth - gap) { left = box.left - m.width - gap; side = 'left'; }
-  left = Math.max(gap, Math.min(innerWidth - m.width - gap, left));
-  const top = Math.max(gap, Math.min(innerHeight - m.height - gap, box.top + box.height * .08));
-  menu.dataset.side = side;
-  menu.style.left = left + 'px';
-  menu.style.top = top + 'px';
+  place();
   menu.querySelector('a').focus({preventScroll: true});
 };
 if (hit) { hit.setAttribute('aria-haspopup', 'dialog'); hit.setAttribute('aria-expanded', 'false'); }
