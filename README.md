@@ -20,3 +20,9 @@ The shared reference-style header uses `header.css`, `header.js` and the early `
 - Partner links: any page with `?ref=partner-code` (for example `checkup.html?ref=jane-smith`) makes `referral.js` remember the code in this browser for 30 days and fill it into the "Referred by" field on the booking and contact forms.
 - `forms/checkup-notes.html` (noindex) is what partners fill in during a free tech check-up call.
 - These forms need the matching fields in `skunkworks-aus/forms-api` (`src/lib/forms.js`); release that first.
+
+## Skunkie (home hero)
+
+Skunkie, the mascot, is a real-time 3D model: `assets/skunkie.glb` (rigged; clips `idle`, `wave`, `dance`, `slide`, `rocket`). The model is built with free tools from a Blender script kept with the artwork in `skunkworks-academy/portal` (`assets/skunkie-3d/`). `assets/skunkie-poster.webp` paints first and stays as the fallback without WebGL.
+
+`skunkie.js` is a bundled ES module (three.js 0.181 + `scripts/skunkie/main.mjs`), because the CSP only allows same-origin scripts and the site has no build step. To rebuild after editing `main.mjs`: `npm i --no-save three@0.181.0 esbuild && node scripts/skunkie/build.mjs`.
