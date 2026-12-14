@@ -191,7 +191,8 @@ const start = image => {
   const setMode = next => {  // rocket boots all the time: fast while flying, a gentle hover at rest
     if (next === mode || dancing) return;
     mode = next;
-    little.play(SETS.rocket, {fps: next === 'hover' ? 3 : 10});
+    if (next === 'hover') little.play([SETS.rocket[2]], {fps: 1});  // one steady pose; the bob is done in the loop
+    else little.play(SETS.rocket, {fps: 10});
   };
   mini.addEventListener('click', () => {
     dancing = true;
@@ -200,7 +201,7 @@ const start = image => {
   });
   // When the hero scrolls away, Skunkie shrinks and jumps from the hero to the edge of the
   // screen, then boosts up and down with the page. Scrolling back, he jumps home again.
-  let away = false, heroVisible = true, y = 0, vy = 0, target = 0, jump = null;
+  let away = false, heroVisible = true, y = 0, vy = 0, target = 0, jump = null, hover = 0, bob = 0;
   setMode('hover');
   const measure = () => {
     const rail = companion.clientHeight - mini.offsetHeight;
@@ -216,15 +217,21 @@ const start = image => {
     measure();
     const home = heroSpot(), edge = {x: 0, y: target, s: 1};
     jump = dir > 0 ? {from: home, to: edge, t: 0, dir} : {from: {x: 0, y, s: 1}, to: home, t: 0, dir};
+    // size the small canvas for the biggest point of the jump once, rather than on every frame
+    little.zoom = Math.max(1, Math.ceil(home.s * 4) / 4);
+    if (dir < 0) { spin = 0; angle = Math.round(angle / SETS.turn.length) * SETS.turn.length; }  // he lands facing front
+    dancing = false;
     companion.classList.add('is-visible');
     stage.classList.add('is-away');
   };
-  new IntersectionObserver(([entry]) => {
-    heroVisible = entry.isIntersecting;
-    const next = entry.intersectionRatio < .7 && entry.boundingClientRect.top < 0;
+  new IntersectionObserver(([entry]) => { heroVisible = entry.isIntersecting; }).observe(stage);
+  // He leaves as soon as the reader starts scrolling (the home page is short), and goes home at the top.
+  const onScroll = () => {
+    measure();
+    const next = away ? scrollY > 16 : scrollY > 48;
     if (next !== away) { away = next; leap(away ? 1 : -1); }
-  }, {threshold: [0, .7, 1]}).observe(stage);
-  addEventListener('scroll', measure, {passive: true});
+  };
+  addEventListener('scroll', onScroll, {passive: true});
   addEventListener('resize', measure);
   measure();
 
@@ -257,12 +264,15 @@ const start = image => {
       s = from.s + (to.s - from.s) * k;
       tilt = (to.x - from.x > 0 ? 1 : -1) * Math.sin(Math.PI * k) * 14;
       vy = 0;
-      setMode('fly');
+      // near the hero he wears the hero's pose, so the swap between the two is seamless
+      const nearHero = jump.dir > 0 ? k < .15 : k > .85;
+      if (nearHero) { mode = 'stand'; little.turn(angle); } else setMode('fly');
       if (jump.t >= 1) {
-        if (jump.dir < 0) {  // home: show the hero, then let the small one go once the hero has faded in
+        if (jump.dir < 0) {  // home: the hero and the small one swap places on the same frame
           stage.classList.remove('is-away');
-          setTimeout(() => { if (!away && !jump) companion.classList.remove('is-visible'); }, 300);
+          companion.classList.remove('is-visible');
         }
+        little.zoom = 1;
         jump = null;
       }
     } else if (away) {
@@ -270,11 +280,13 @@ const start = image => {
       vy += ((target - y) * 38 - vy * 12) * dt;
       y += vy * dt;
       tilt = Math.max(-10, Math.min(10, vy * .02));
-      setMode(Math.abs(vy) > 8 ? 'fly' : 'hover');
+      // hysteresis, so he does not flicker between flying and hovering
+      setMode(Math.abs(vy) > 20 ? 'fly' : Math.abs(vy) < 6 ? 'hover' : mode || 'hover');
     }
-    little.zoom = Math.max(1, Math.round(s * 4) / 4);
-    const shown = away || jump || companion.classList.contains('is-visible');
-    mini.style.transform = 'translate3d(' + x.toFixed(1) + 'px,' + y.toFixed(1) + 'px,0) scale(' + s.toFixed(3) + ') rotate(' + tilt.toFixed(1) + 'deg)';
+    bob += ((away && !jump && mode === 'hover' ? 1 : 0) - bob) * Math.min(1, dt * 2);  // ease the hover bob in and out
+    hover = Math.sin(now / 420) * 3 * bob;
+    const shown = away || jump;
+    mini.style.transform = 'translate3d(' + x.toFixed(1) + 'px,' + (y + hover).toFixed(1) + 'px,0) scale(' + s.toFixed(3) + ') rotate(' + tilt.toFixed(1) + 'deg)';
     if (shown) little.render(dt);
     requestAnimationFrame(loop);
   };
