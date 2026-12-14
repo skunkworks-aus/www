@@ -166,7 +166,9 @@ const start = gltf => {
 
 if (stage && hit && webgl()) {
   const loader = new GLTFLoader();
-  loader.load(stage.dataset.model || 'assets/skunkie.glb', start, undefined, () => {});
+  const inline = globalThis.SKUNKIE_GLB; // base64 model, used only by offline previews
+  if (inline) loader.parse(Uint8Array.from(atob(inline), c => c.charCodeAt(0)).buffer, '', start, () => {});
+  else loader.load(stage.dataset.model || 'assets/skunkie.glb', start, undefined, () => {});
 } else if (hit) {
   hit.addEventListener('click', say);
 }
