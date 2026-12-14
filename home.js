@@ -5,15 +5,3 @@ const followBookmark=()=>{const target=destinations[location.hash];if(target)loc
 followBookmark();window.addEventListener('hashchange',followBookmark);
 })();
 
-// The light-theme orbit is decorative and can be paused independently.
-(()=>{
-const scene=document.querySelector('.landing-orbit');
-const toggle=scene?.querySelector('.orbit-motion-toggle');
-if(!toggle)return;
-toggle.hidden=false;
-toggle.addEventListener('click',()=>{
-const paused=scene.classList.toggle('orbit-paused');
-toggle.setAttribute('aria-pressed',String(paused));
-toggle.textContent=paused?'Resume animation':'Pause animation';
-});
-})();

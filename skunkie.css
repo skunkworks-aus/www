@@ -1,0 +1,131 @@
+/* Skunkie, the Skunkworks mascot: hero character and scroll companion. */
+:root{--sk-fur:#1e1e22;--sk-outline:#ecece7;--sk-white:#f6f6f2;--sk-ink:#141416;--sk-ear:#f0b3b3;--sk-metal:#9aa0aa;--sk-glow:rgba(255,170,80,.16)}
+:root[data-theme=light]{--sk-fur:#1c1c1f;--sk-outline:#171719;--sk-white:#ffffff;--sk-metal:#b8bcc4;--sk-glow:rgba(23,23,25,.05)}
+
+.skunkie-svg{display:block;width:100%;height:auto;overflow:visible}
+.skunkie-svg *{transform-box:view-box}
+.sk-fur{fill:var(--sk-fur);stroke:var(--sk-outline);stroke-width:3;stroke-linejoin:round}
+.sk-white{fill:var(--sk-white)}
+.sk-stripe{fill:none;stroke:var(--sk-white);stroke-width:11;stroke-linecap:round}
+.sk-mark,.sk-patch,.sk-pupil{fill:var(--sk-fur)}
+.sk-eye,.sk-glint{fill:var(--sk-white)}
+.sk-ear{fill:var(--sk-ear)}
+.sk-blush{fill:#f29a9a;opacity:.5}
+.sk-nose{fill:var(--sk-ink);stroke:var(--sk-outline);stroke-width:1.5}
+.sk-mouth{fill:none;stroke:var(--sk-ink);stroke-width:2.6;stroke-linecap:round}
+.sk-shadow{fill:#000;opacity:.28;transform-origin:120px 286px}
+:root[data-theme=light] .sk-shadow{opacity:.12}
+.sk-metal{fill:var(--sk-metal);stroke:var(--sk-outline);stroke-width:3}
+.sk-metal-band{stroke:var(--sk-outline);stroke-width:3}
+.sk-flame{fill:#ff8a1c}
+.sk-flame-core{fill:#ffe16b}
+.sk-boosters{opacity:0;transition:opacity .2s}
+.sk-flames{transform-origin:120px 221px}
+
+.sk-all{transform-origin:120px 280px}
+.sk-head{transform-origin:120px 160px}
+.sk-tail{transform-origin:150px 238px}
+.sk-arm-l{transform-origin:76px 176px}
+.sk-arm-r{transform-origin:164px 176px}
+.sk-leg-l{transform-origin:99px 240px}
+.sk-leg-r{transform-origin:141px 240px}
+.sk-eyes{transform-origin:120px 108px}
+.sk-all,.sk-head,.sk-tail,.sk-arm,.sk-leg{transition:transform .25s ease}
+
+/* Idle life */
+.skunkie .sk-all{animation:sk-breathe 3.2s ease-in-out infinite}
+.skunkie .sk-tail{animation:sk-sway 3.6s ease-in-out infinite}
+.skunkie .sk-eyes{animation:sk-blink 5.5s infinite}
+.skunkie .sk-arm-r{animation:sk-idle-arm 3.2s ease-in-out infinite}
+@keyframes sk-breathe{50%{transform:translateY(-3px)}}
+@keyframes sk-sway{50%{transform:rotate(6deg)}}
+@keyframes sk-blink{0%,94%,100%{transform:scaleY(1)}96%{transform:scaleY(.1)}}
+@keyframes sk-idle-arm{50%{transform:rotate(-6deg)}}
+
+/* Dance 1: the wiggle */
+.skunkie.is-dance-1 .sk-all{animation:sk-d1-all .9s ease-in-out 2}
+.skunkie.is-dance-1 .sk-arm-l{animation:sk-d1-armL .45s ease-in-out 4}
+.skunkie.is-dance-1 .sk-arm-r{animation:sk-d1-armR .45s ease-in-out 4}
+.skunkie.is-dance-1 .sk-tail{animation:sk-d1-tail .3s ease-in-out 6}
+.skunkie.is-dance-1 .sk-leg-l{animation:sk-kick .45s ease-in-out 4}
+.skunkie.is-dance-1 .sk-leg-r{animation:sk-kick .45s ease-in-out .22s 4 reverse}
+.skunkie.is-dance-1 .sk-shadow{animation:sk-shadow .45s ease-in-out 4}
+@keyframes sk-d1-all{0%,100%{transform:none}25%{transform:translateY(-22px) rotate(-7deg)}50%{transform:none}75%{transform:translateY(-22px) rotate(7deg)}}
+@keyframes sk-d1-armL{0%,100%{transform:rotate(150deg)}50%{transform:rotate(115deg)}}
+@keyframes sk-d1-armR{0%,100%{transform:rotate(-115deg)}50%{transform:rotate(-150deg)}}
+@keyframes sk-d1-tail{0%,100%{transform:rotate(-14deg)}50%{transform:rotate(16deg)}}
+@keyframes sk-kick{0%,100%{transform:none}50%{transform:rotate(-18deg)}}
+@keyframes sk-shadow{50%{transform:scale(.7)}}
+
+/* Dance 2: the spin */
+.skunkie.is-dance-2 .sk-all{animation:sk-d2-all 1.6s cubic-bezier(.4,0,.3,1)}
+.skunkie.is-dance-2 .sk-arm-l{transform:rotate(80deg)}
+.skunkie.is-dance-2 .sk-arm-r{transform:rotate(-80deg)}
+.skunkie.is-dance-2 .sk-tail{animation:sk-d1-tail .4s ease-in-out 4}
+.skunkie.is-dance-2 .sk-shadow{animation:sk-shadow .8s ease-in-out 2}
+@keyframes sk-d2-all{0%{transform:none}20%{transform:translateY(-40px) scaleX(-1)}40%{transform:translateY(-40px) scaleX(1)}55%{transform:none}70%{transform:translateY(-16px) scaleX(-1)}85%,100%{transform:none}}
+
+/* Dance 3: the disco point */
+.skunkie.is-dance-3 .sk-all{animation:sk-d3-all .4s ease-in-out 4}
+.skunkie.is-dance-3 .sk-arm-l{animation:sk-d3-armL .8s steps(1) 2}
+.skunkie.is-dance-3 .sk-arm-r{animation:sk-d3-armR .8s steps(1) 2}
+.skunkie.is-dance-3 .sk-head{animation:sk-d3-head .4s ease-in-out 4}
+.skunkie.is-dance-3 .sk-tail{animation:sk-d1-tail .4s ease-in-out 4}
+@keyframes sk-d3-all{0%,100%{transform:translateX(-9px) rotate(-5deg)}50%{transform:translateX(9px) rotate(5deg)}}
+@keyframes sk-d3-armL{0%{transform:rotate(165deg)}50%{transform:rotate(-10deg)}}
+@keyframes sk-d3-armR{0%{transform:rotate(10deg)}50%{transform:rotate(-165deg)}}
+@keyframes sk-d3-head{50%{transform:rotate(8deg) translateY(3px)}}
+
+/* Hero stage */
+.skunkie-stage{position:relative;display:grid;justify-items:center;gap:6px;width:100%;max-width:440px;justify-self:end;align-self:center}
+.skunkie-stage::before{content:'';position:absolute;z-index:-1;left:50%;top:46%;width:118%;aspect-ratio:1;transform:translate(-50%,-50%);border:1px solid var(--site-line);border-radius:50%;background:radial-gradient(circle,var(--sk-glow) 0 42%,transparent 70%)}
+.skunkie-stage .skunkie-hit,.skunkie-stage .skunkie-hint{transition:opacity .3s,transform .3s}
+.skunkie-stage.is-away .skunkie-hit,.skunkie-stage.is-away .skunkie-hint{opacity:0;transform:translateY(-30px) scale(.9)}
+.skunkie-hit{display:block;width:100%;padding:0;margin:0;border:0;background:none;color:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+.skunkie-hit:focus-visible{outline:2px solid currentColor;outline-offset:6px;border-radius:24px}
+.skunkie-hint{margin:0;font:500 12px/1.5 Geist,Arial,sans-serif;letter-spacing:.02em;color:var(--site-secondary,#c8c8c4)}
+.landing-hero .skunkie-hint{color:#cfcfcb}
+:root[data-theme=light] .landing-hero .skunkie-hint{color:var(--site-secondary)}
+.skunkie-bubble{position:absolute;top:0;left:50%;max-width:220px;padding:9px 14px;border-radius:16px;background:var(--site-text,#fff);color:var(--site-bg,#0b0b0c);font:600 13px/1.35 Geist,Arial,sans-serif;text-align:center;opacity:0;transform:translate(-10%,-30%) scale(.9);transition:opacity .2s,transform .2s;pointer-events:none}
+.skunkie-bubble.is-on{opacity:1;transform:translate(-10%,-60%) scale(1)}
+.sk-note{position:absolute;pointer-events:none;font:600 22px/1 Georgia,serif;color:var(--site-text,#fff);animation:sk-note 1.4s ease-out forwards}
+@keyframes sk-note{0%{opacity:0;transform:translateY(0) rotate(0)}15%{opacity:1}100%{opacity:0;transform:translateY(-90px) rotate(20deg)}}
+
+/* Scroll companion: slides down the ladder, rockets back up */
+.skunkie-companion{position:fixed;z-index:40;top:14px;bottom:14px;right:10px;width:62px;pointer-events:none}
+.skunkie-ladder{position:absolute;inset:0 12px;opacity:0;transition:opacity .35s;border-inline:3px solid var(--site-line-strong,#ffffff55);background:repeating-linear-gradient(180deg,transparent 0 22px,var(--site-line-strong,#ffffff55) 22px 25px)}
+.skunkie-companion.is-visible .skunkie-ladder{opacity:1}
+.skunkie-mini{position:absolute;left:0;top:0;width:62px;padding:0;border:0;background:none;color:inherit;cursor:pointer;pointer-events:auto;will-change:transform;-webkit-tap-highlight-color:transparent}
+.skunkie-mini:focus-visible{outline:2px solid currentColor;outline-offset:3px;border-radius:12px}
+.skunkie-companion:not(.is-visible) .skunkie-mini{pointer-events:none}
+.skunkie-mini .sk-shadow{display:none}
+.skunkie-mini.is-slide .sk-arm-l{animation:none;transform:rotate(100deg)}
+.skunkie-mini.is-slide .sk-arm-r{animation:none;transform:rotate(-100deg)}
+.skunkie-mini.is-slide .sk-leg-l{transform:rotate(12deg)}
+.skunkie-mini.is-slide .sk-leg-r{transform:rotate(-12deg)}
+.skunkie-mini.is-slide .sk-tail{animation:none;transform:rotate(-24deg)}
+.skunkie-mini.is-slide .sk-all{animation:none}
+.skunkie-mini.is-rocket .sk-boosters{opacity:1}
+.skunkie-mini.is-rocket .sk-flames{animation:sk-flicker .12s linear infinite alternate}
+.skunkie-mini.is-rocket .sk-arm-l{animation:none;transform:rotate(-10deg)}
+.skunkie-mini.is-rocket .sk-arm-r{animation:none;transform:rotate(10deg)}
+.skunkie-mini.is-rocket .sk-tail{animation:none;transform:rotate(22deg)}
+.skunkie-mini.is-rocket .sk-all{animation:none}
+.skunkie-mini.is-hang .sk-arm-r{animation:none;transform:rotate(-95deg)}
+.skunkie-mini.is-hang .sk-arm-l{animation:sk-wave .6s ease-in-out infinite alternate}
+@keyframes sk-flicker{from{transform:scaleY(.8)}to{transform:scaleY(1.15)}}
+@keyframes sk-wave{from{transform:rotate(100deg)}to{transform:rotate(140deg)}}
+
+@media(max-width:800px){
+ .skunkie-stage{justify-self:center;width:min(68vw,300px)}
+ .skunkie-companion{width:46px;right:4px}
+ .skunkie-ladder{inset:0 9px;border-color:var(--site-line,#ffffff30);background:repeating-linear-gradient(180deg,transparent 0 22px,var(--site-line,#ffffff30) 22px 25px)}
+ .skunkie-mini{width:46px}
+ .skunkie-bubble{font-size:12px;max-width:180px}
+}
+@media(prefers-reduced-motion:reduce){
+ .skunkie .sk-all,.skunkie .sk-tail,.skunkie .sk-eyes,.skunkie .sk-arm-r{animation:none}
+ .skunkie.is-dance-1 *,.skunkie.is-dance-2 *,.skunkie.is-dance-3 *{animation-iteration-count:1!important}
+ .skunkie-companion{display:none}
+ .skunkie-stage.is-away .skunkie-hit,.skunkie-stage.is-away .skunkie-hint{opacity:1;transform:none}
+}
