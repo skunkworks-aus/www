@@ -1,13 +1,14 @@
 // Skunkie, drawn with WebGL from the original rendered artwork (assets/skunkie-atlas.webp).
-// The atlas holds an eight-view turnaround, so he can turn toward the pointer, spin when
+// The atlas holds a sixteen-view turnaround, so he can turn toward the pointer, spin when
 // dragged and do a full turn when he arrives; plus rocket-boot frames. Tap him and he asks what you need.
 // Once the hero scrolls away he follows the reader down the edge of the screen on his rocket boots.
 // Source for /skunkie.js. Build: node scripts/skunkie/build.mjs (see README).
 
 // Atlas layout: built by skunkworks-academy/portal scripts/build-skunkie-atlas-v4.py
-const ATLAS = {cols: 8, rows: 4, cell: [400, 640]};
-const SETS = {turn: [0, 1, 2, 3, 4, 5, 6, 7], dance: [8, 9, 10, 11, 12, 13], slide: [14, 15, 16, 17],
-  climb: [18, 19, 20, 21], rocket: [22, 23, 24, 25]};
+// (the skunkie-atlas-v4-site output: the turnaround and the rocket boots)
+const ATLAS = {cols: 8, rows: 3, cell: [400, 640]};
+const SETS = {turn: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15], rocket: [16, 17, 18, 19]};
+const VIEWS_PER_DEGREE = 16 / 360;
 
 const stage = document.querySelector('.skunkie-stage');
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -222,11 +223,11 @@ const start = image => {
   }
 
   // Hero: a full turn to say hello, then he watches the pointer. Drag to spin him, tap and he asks what you need.
-  let angle = 0, look = 0, spin = 8;
+  let angle = 0, look = 0, spin = SETS.turn.length;  // angles are counted in views
   addEventListener('pointermove', e => {
     const box = hit.getBoundingClientRect();
     const dx = (e.clientX - (box.left + box.width / 2)) / innerWidth;
-    look = Math.max(-1, Math.min(1, dx * 3));  // up to one view (45 degrees) either way
+    look = Math.max(-1, Math.min(1, dx * 3)) * 45 * VIEWS_PER_DEGREE;  // up to 45 degrees either way
   }, {passive: true});
   let drag = null;
   hit.addEventListener('pointerdown', e => { drag = {x: e.clientX, moved: false}; hit.setPointerCapture?.(e.pointerId); });
@@ -234,7 +235,7 @@ const start = image => {
     if (!drag) return;
     const dx = e.clientX - drag.x;
     if (Math.abs(dx) > 6) drag.moved = true;
-    if (drag.moved) { spin = 0; angle += dx / 38; drag.x = e.clientX; }
+    if (drag.moved) { spin = 0; angle += dx / 2.4 * VIEWS_PER_DEGREE; drag.x = e.clientX; }  // about 2.4px of drag per degree
   });
   hit.addEventListener('pointerup', () => { if (drag?.moved) hit.dataset.dragged = '1'; drag = null; });
   hit.addEventListener('click', () => {
@@ -305,7 +306,7 @@ const start = image => {
     last = now;
     if (heroVisible) {
       {
-        if (spin > 0) { const step = Math.min(spin, dt * 3.2); spin -= step; angle += step; }  // the hello turn
+        if (spin > 0) { const step = Math.min(spin, dt * 144 * VIEWS_PER_DEGREE); spin -= step; angle += step; }  // the hello turn, 144 degrees a second
         else if (!drag?.moved) {
           // settle on the nearest front-facing turn, then follow the pointer
           const n = SETS.turn.length, home = Math.round(angle / n) * n;
@@ -313,7 +314,7 @@ const start = image => {
         }
         hero.turn(angle);
       }
-      hero.targetTilt = look * .18;
+      hero.targetTilt = look / (45 * VIEWS_PER_DEGREE) * .18;
       hero.render(dt);
     }
     let x = 0, s = 1, tilt = 0;
