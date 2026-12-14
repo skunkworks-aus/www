@@ -112,7 +112,7 @@ class View {
   }
   resize() {
     const {clientWidth: w, clientHeight: h} = this.canvas;
-    const ratio = Math.min(devicePixelRatio || 1, 2);
+    const ratio = Math.min(devicePixelRatio || 1, 2) * (this.zoom || 1);  // zoom: drawn bigger by a CSS scale
     if (w && this.canvas.width !== Math.round(w * ratio)) { this.canvas.width = Math.round(w * ratio); this.canvas.height = Math.round(h * ratio); }
   }
   render(dt) {
@@ -198,20 +198,31 @@ const start = image => {
     little.play(SETS.dance, {fps: 7, loop: false, then: () => { dancing = false; mode = ''; setMode('hover'); }});
     notes(mini);
   });
-  let visible = false, heroVisible = true, y = -200, target = -200;
+  // When the hero scrolls away, Skunkie shrinks and jumps from the hero to the edge of the
+  // screen, then boosts up and down with the page. Scrolling back, he jumps home again.
+  let away = false, heroVisible = true, y = 0, vy = 0, target = 0, jump = null;
   setMode('hover');
   const measure = () => {
     const rail = companion.clientHeight - mini.offsetHeight;
     const max = document.documentElement.scrollHeight - innerHeight;
     const progress = max > 0 ? Math.min(1, Math.max(0, scrollY / max)) : 0;
-    target = visible ? progress * rail : -mini.offsetHeight - 60;
+    target = progress * rail;
+  };
+  const heroSpot = () => {  // the hero character's place and size, in the companion's coordinates
+    const h = hit.querySelector('.skunkie-body').getBoundingClientRect(), c = companion.getBoundingClientRect();
+    return {x: h.left - c.left, y: h.top - c.top, s: h.width / mini.offsetWidth};
+  };
+  const leap = dir => {
+    measure();
+    const home = heroSpot(), edge = {x: 0, y: target, s: 1};
+    jump = dir > 0 ? {from: home, to: edge, t: 0, dir} : {from: {x: 0, y, s: 1}, to: home, t: 0, dir};
+    companion.classList.add('is-visible');
+    stage.classList.add('is-away');
   };
   new IntersectionObserver(([entry]) => {
     heroVisible = entry.isIntersecting;
-    visible = entry.intersectionRatio < .7 && entry.boundingClientRect.top < 0;
-    companion.classList.toggle('is-visible', visible);
-    stage.classList.toggle('is-away', visible);
-    measure();
+    const next = entry.intersectionRatio < .7 && entry.boundingClientRect.top < 0;
+    if (next !== away) { away = next; leap(away ? 1 : -1); }
   }, {threshold: [0, .7, 1]}).observe(stage);
   addEventListener('scroll', measure, {passive: true});
   addEventListener('resize', measure);
@@ -234,12 +245,37 @@ const start = image => {
       hero.targetTilt = busy ? 0 : look * .18;
       hero.render(dt);
     }
-    const diff = target - y;
-    const moving = Math.abs(diff) > .5;
-    if (moving) { y += diff * Math.min(1, dt * 7); setMode('fly'); }
-    else { y = target; setMode('hover'); }
-    mini.style.transform = 'translate3d(0,' + y.toFixed(1) + 'px,0)';
-    if (visible || moving) little.render(dt);
+    let x = 0, s = 1, tilt = 0;
+    if (jump) {
+      jump.t = Math.min(1, jump.t + dt / .75);
+      if (jump.dir > 0) { measure(); jump.to.y = target; }
+      else jump.to = heroSpot();
+      const k = jump.t < .5 ? 2 * jump.t * jump.t : 1 - (-2 * jump.t + 2) ** 2 / 2;  // ease in and out
+      const {from, to} = jump;
+      x = from.x + (to.x - from.x) * k;
+      y = from.y + (to.y - from.y) * k - Math.sin(Math.PI * k) * 90;  // an arc: up and over
+      s = from.s + (to.s - from.s) * k;
+      tilt = (to.x - from.x > 0 ? 1 : -1) * Math.sin(Math.PI * k) * 14;
+      vy = 0;
+      setMode('fly');
+      if (jump.t >= 1) {
+        if (jump.dir < 0) {  // home: show the hero, then let the small one go once the hero has faded in
+          stage.classList.remove('is-away');
+          setTimeout(() => { if (!away && !jump) companion.classList.remove('is-visible'); }, 300);
+        }
+        jump = null;
+      }
+    } else if (away) {
+      // a soft spring toward the reading position: smooth boosts up and down
+      vy += ((target - y) * 38 - vy * 12) * dt;
+      y += vy * dt;
+      tilt = Math.max(-10, Math.min(10, vy * .02));
+      setMode(Math.abs(vy) > 8 ? 'fly' : 'hover');
+    }
+    little.zoom = Math.max(1, Math.round(s * 4) / 4);
+    const shown = away || jump || companion.classList.contains('is-visible');
+    mini.style.transform = 'translate3d(' + x.toFixed(1) + 'px,' + y.toFixed(1) + 'px,0) scale(' + s.toFixed(3) + ') rotate(' + tilt.toFixed(1) + 'deg)';
+    if (shown) little.render(dt);
     requestAnimationFrame(loop);
   };
   requestAnimationFrame(loop);
