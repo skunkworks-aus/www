@@ -24,18 +24,16 @@
 @keyframes sk-note{0%{opacity:0;transform:translateY(0) rotate(0)}15%{opacity:1}100%{opacity:0;transform:translateY(-90px) rotate(20deg)}}
 
 
-/* Scroll companion: slides down a ladder, rockets back up */
+/* Scroll companion: follows the reader on rocket boots */
 .skunkie-companion{position:fixed;z-index:40;top:14px;bottom:14px;right:8px;width:64px;pointer-events:none}
-.skunkie-ladder{position:absolute;inset:0 14px;opacity:0;transition:opacity .35s;border-inline:3px solid var(--site-line-strong,#ffffff55);background:repeating-linear-gradient(180deg,transparent 0 22px,var(--site-line-strong,#ffffff55) 22px 25px)}
-.skunkie-companion.is-visible .skunkie-ladder{opacity:1}
-.skunkie-mini{position:absolute;left:0;top:0;width:64px;aspect-ratio:400/640;padding:0;border:0;background:none;color:inherit;cursor:pointer;pointer-events:auto;will-change:transform;-webkit-tap-highlight-color:transparent}
+.skunkie-mini{position:absolute;left:0;top:0;width:64px;aspect-ratio:400/640;padding:0;border:0;background:none;color:inherit;cursor:pointer;pointer-events:auto;will-change:transform;-webkit-tap-highlight-color:transparent;opacity:0;transition:opacity .35s}
+.skunkie-companion.is-visible .skunkie-mini{opacity:1}
 .skunkie-companion:not(.is-visible) .skunkie-mini{pointer-events:none}
 .skunkie-mini:focus-visible{outline:2px solid currentColor;outline-offset:3px;border-radius:12px}
 
 @media(max-width:800px){
  .skunkie-stage{justify-self:center;width:min(70vw,290px)}
  .skunkie-companion{width:48px;right:4px}
- .skunkie-ladder{inset:0 10px;border-color:var(--site-line,#ffffff30);background:repeating-linear-gradient(180deg,transparent 0 22px,var(--site-line,#ffffff30) 22px 25px)}
  .skunkie-mini{width:48px}
  .skunkie-bubble{font-size:12px;max-width:170px;left:50%}
 }

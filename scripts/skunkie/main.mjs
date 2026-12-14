@@ -1,8 +1,7 @@
 // Skunkie, drawn with WebGL from the original rendered artwork (assets/skunkie-atlas.webp).
 // The atlas holds an eight-view turnaround, so he can turn toward the pointer, spin when
-// dragged and do a full turn when he arrives; plus dance, ladder-slide, climb and rocket frames.
-// Once the hero scrolls away he follows the reader on a ladder at the edge of the screen:
-// slides down when scrolling down, fires his rocket boots to go back up.
+// dragged and do a full turn when he arrives; plus dance and rocket-boot frames.
+// Once the hero scrolls away he follows the reader down the edge of the screen on his rocket boots.
 // Source for /skunkie.js. Build: node scripts/skunkie/build.mjs (see README).
 
 // Atlas layout: built by skunkworks-academy/portal scripts/build-skunkie-atlas-v4.py
@@ -184,26 +183,23 @@ const start = image => {
   const companion = document.createElement('div');
   companion.className = 'skunkie-companion';
   companion.setAttribute('aria-hidden', 'true');
-  companion.innerHTML = '<div class="skunkie-ladder"></div><button type="button" tabindex="-1" class="skunkie-mini"><canvas class="skunkie-canvas"></canvas></button>';
+  companion.innerHTML = '<button type="button" tabindex="-1" class="skunkie-mini"><canvas class="skunkie-canvas"></canvas></button>';
   document.body.append(companion);
   const mini = companion.querySelector('.skunkie-mini');
   const little = new View(mini.querySelector('canvas'), image);
-  little.bob = false;
   let mode = '', dancing = false;
-  const setMode = next => {
+  const setMode = next => {  // rocket boots all the time: fast while flying, a gentle hover at rest
     if (next === mode || dancing) return;
     mode = next;
-    if (next === 'hang') little.play([SETS.slide[3], SETS.climb[3]], {fps: .5});
-    else if (next === 'slide') little.play(SETS.slide, {fps: 9});
-    else little.play(SETS.rocket, {fps: 10});
+    little.play(SETS.rocket, {fps: next === 'hover' ? 3 : 10});
   };
   mini.addEventListener('click', () => {
     dancing = true;
-    little.play(SETS.dance, {fps: 7, loop: false, then: () => { dancing = false; mode = ''; setMode('hang'); }});
+    little.play(SETS.dance, {fps: 7, loop: false, then: () => { dancing = false; mode = ''; setMode('hover'); }});
     notes(mini);
   });
   let visible = false, heroVisible = true, y = -200, target = -200;
-  setMode('hang');
+  setMode('hover');
   const measure = () => {
     const rail = companion.clientHeight - mini.offsetHeight;
     const max = document.documentElement.scrollHeight - innerHeight;
@@ -240,8 +236,8 @@ const start = image => {
     }
     const diff = target - y;
     const moving = Math.abs(diff) > .5;
-    if (moving) { y += diff * Math.min(1, dt * 7); setMode(diff > 0 ? 'slide' : 'rocket'); }
-    else { y = target; setMode('hang'); }
+    if (moving) { y += diff * Math.min(1, dt * 7); setMode('fly'); }
+    else { y = target; setMode('hover'); }
     mini.style.transform = 'translate3d(0,' + y.toFixed(1) + 'px,0)';
     if (visible || moving) little.render(dt);
     requestAnimationFrame(loop);
