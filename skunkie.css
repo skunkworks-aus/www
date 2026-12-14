@@ -1,9 +1,9 @@
-/* Skunkie, the Skunkworks mascot, as a real-time 3D model (assets/skunkie.glb):
+/* Skunkie, the Skunkworks mascot, drawn with WebGL from the original artwork (assets/skunkie-atlas.webp):
    hero character and scroll companion. Behaviour lives in skunkie.js. */
 :root{--sk-glow:rgba(70,190,255,.14);--sk-floor:rgba(0,0,0,.45)}
 :root[data-theme=light]{--sk-glow:rgba(23,120,200,.07);--sk-floor:rgba(23,23,25,.16)}
 
-.skunkie-body{position:relative;display:block;width:100%;aspect-ratio:288/384}
+.skunkie-body{position:relative;display:block;width:100%;aspect-ratio:400/640}
 .skunkie-poster{display:block;width:100%;height:100%;transition:opacity .3s}
 .skunkie-canvas{position:absolute;inset:0;display:block;width:100%;height:100%}
 .is-3d .skunkie-poster{opacity:0}
@@ -28,7 +28,7 @@
 .skunkie-companion{position:fixed;z-index:40;top:14px;bottom:14px;right:8px;width:64px;pointer-events:none}
 .skunkie-ladder{position:absolute;inset:0 14px;opacity:0;transition:opacity .35s;border-inline:3px solid var(--site-line-strong,#ffffff55);background:repeating-linear-gradient(180deg,transparent 0 22px,var(--site-line-strong,#ffffff55) 22px 25px)}
 .skunkie-companion.is-visible .skunkie-ladder{opacity:1}
-.skunkie-mini{position:absolute;left:0;top:0;width:64px;aspect-ratio:288/384;padding:0;border:0;background:none;color:inherit;cursor:pointer;pointer-events:auto;will-change:transform;-webkit-tap-highlight-color:transparent}
+.skunkie-mini{position:absolute;left:0;top:0;width:64px;aspect-ratio:400/640;padding:0;border:0;background:none;color:inherit;cursor:pointer;pointer-events:auto;will-change:transform;-webkit-tap-highlight-color:transparent}
 .skunkie-companion:not(.is-visible) .skunkie-mini{pointer-events:none}
 .skunkie-mini:focus-visible{outline:2px solid currentColor;outline-offset:3px;border-radius:12px}
 

@@ -1,12 +1,14 @@
-// Skunkie in 3D: the hero waves, dances when tapped and turns toward the pointer.
-// Once the hero scrolls away he follows the reader on a ladder at the edge of the
-// screen: slides down when scrolling down, fires his rocket jets to go back up.
+// Skunkie, drawn with WebGL from the original rendered artwork (assets/skunkie-atlas.webp).
+// The atlas holds an eight-view turnaround, so he can turn toward the pointer, spin when
+// dragged and do a full turn when he arrives; plus dance, ladder-slide, climb and rocket frames.
+// Once the hero scrolls away he follows the reader on a ladder at the edge of the screen:
+// slides down when scrolling down, fires his rocket boots to go back up.
 // Source for /skunkie.js. Build: node scripts/skunkie/build.mjs (see README).
-import {WebGLRenderer, Scene, PerspectiveCamera, AnimationMixer, LoopOnce, LoopRepeat, PMREMGenerator,
-  DirectionalLight, ACESFilmicToneMapping, SRGBColorSpace, Timer, TextureLoader} from 'three';
-import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js';
-import {RoomEnvironment} from 'three/examples/jsm/environments/RoomEnvironment.js';
-import {clone} from 'three/examples/jsm/utils/SkeletonUtils.js';
+
+// Atlas layout: built by skunkworks-academy/portal scripts/build-skunkie-atlas-v4.py
+const ATLAS = {cols: 8, rows: 4, cell: [400, 640]};
+const SETS = {turn: [0, 1, 2, 3, 4, 5, 6, 7], dance: [8, 9, 10, 11, 12, 13], slide: [14, 15, 16, 17],
+  climb: [18, 19, 20, 21], rocket: [22, 23, 24, 25]};
 
 const stage = document.querySelector('.skunkie-stage');
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -36,74 +38,147 @@ const notes = el => {
   }
 };
 
-const webgl = () => {
-  try { const c = document.createElement('canvas'); return !!(c.getContext('webgl2') || c.getContext('webgl')); }
-  catch { return false; }
-};
+const VERT = `
+attribute vec2 corner;
+uniform float tilt, bob, squash;
+varying vec2 uv;
+void main() {
+  uv = corner * .5 + .5;
+  // turn the card a little around its vertical axis, with perspective, so it reads as 3D
+  float x = corner.x * cos(tilt), z = corner.x * sin(tilt);
+  float y = (corner.y + 1.) * squash - 1. + bob;
+  gl_Position = vec4(x, y, 0., 1. + z * .28);
+}`;
+const FRAG = `
+precision mediump float;
+uniform sampler2D map;
+uniform vec4 frameA, frameB;
+uniform float blend, shade;
+varying vec2 uv;
+void main() {
+  vec4 a = texture2D(map, frameA.xy + uv * frameA.zw);
+  vec4 b = texture2D(map, frameB.xy + uv * frameB.zw);
+  vec4 c = mix(a, b, blend);
+  c.rgb *= 1. + shade * (uv.x - .5) * .5;  // the side turned toward the light is a touch brighter
+  gl_FragColor = c;
+}`;
 
-// One small WebGL view of Skunkie.
+// One WebGL view of Skunkie: a textured card that cross-fades between atlas frames.
 class View {
-  constructor(canvas, gltf) {
+  constructor(canvas, image) {
     this.canvas = canvas;
-    this.renderer = new WebGLRenderer({canvas, alpha: true, antialias: true, powerPreference: 'low-power'});
-    this.renderer.toneMapping = ACESFilmicToneMapping;
-    this.renderer.outputColorSpace = SRGBColorSpace;
-    this.scene = new Scene();
-    const pm = new PMREMGenerator(this.renderer);
-    this.scene.environment = pm.fromScene(new RoomEnvironment(), .04).texture;
-    pm.dispose();
-    const key = new DirectionalLight(0xffffff, 1.5);
-    key.position.set(1, 2, 3);
-    this.scene.add(key);
-    this.camera = new PerspectiveCamera(27, 288 / 384, .05, 20);
-    this.camera.position.set(0, .58, 2.75);
-    this.camera.lookAt(0, .5, 0);
-    this.model = clone(gltf.scene);
-    this.scene.add(this.model);
-    this.mixer = new AnimationMixer(this.model);
-    this.actions = Object.fromEntries(gltf.animations.map(c => [c.name, this.mixer.clipAction(c)]));
-    this.current = null;
-    this.yaw = 0;
-    this.mixer.addEventListener('finished', e => { if (e.action === this.current && this.after) this.after(); });
+    const opts = {alpha: true, premultipliedAlpha: true, antialias: true, powerPreference: 'low-power'};
+    const gl = this.gl = canvas.getContext('webgl2', opts) || canvas.getContext('webgl', opts);
+    const shader = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); return s; };
+    const prog = gl.createProgram();
+    gl.attachShader(prog, shader(gl.VERTEX_SHADER, VERT));
+    gl.attachShader(prog, shader(gl.FRAGMENT_SHADER, FRAG));
+    gl.linkProgram(prog);
+    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error('Skunkie shaders did not link');
+    gl.useProgram(prog);
+    this.u = Object.fromEntries(['tilt', 'shade', 'bob', 'squash', 'frameA', 'frameB', 'blend'].map(n => [n, gl.getUniformLocation(prog, n)]));
+    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+    const at = gl.getAttribLocation(prog, 'corner');
+    gl.enableVertexAttribArray(at);
+    gl.vertexAttribPointer(at, 2, gl.FLOAT, false, 0, 0);
+    gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, image);
+    const webgl2 = typeof WebGL2RenderingContext !== 'undefined' && gl instanceof WebGL2RenderingContext;
+    if (webgl2) gl.generateMipmap(gl.TEXTURE_2D);  // the atlas is not a power of two: mipmaps need WebGL 2
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, webgl2 ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    this.tilt = 0; this.targetTilt = 0; this.time = 0; this.bob = true;
+    this.anim = null;
+    this.pose(SETS.turn[0]);
   }
-  play(name, {once = false, speed = 1, fade = .25, then} = {}) {
-    const next = this.actions[name];
-    if (!next) return;
-    this.after = then;
-    next.reset();
-    next.setLoop(once ? LoopOnce : LoopRepeat, Infinity);
-    next.clampWhenFinished = once;
-    next.timeScale = speed;
-    if (this.current && this.current !== next) next.crossFadeFrom(this.current, fade, false);
-    next.play();
-    this.current = next;
+  rect(i) {  // where frame i sits in the atlas, in texture coordinates (v counted from the top)
+    const w = 1 / ATLAS.cols, h = 1 / ATLAS.rows;
+    return [(i % ATLAS.cols) * w, Math.floor(i / ATLAS.cols) * h + h, w, -h];
   }
-  speed(s) { if (this.current) this.current.timeScale = s; }
+  pose(a, b = a, blend = 0) { this.a = a; this.b = b; this.blend = blend; }
+  // play a list of frames: {frames, fps, loop, then}
+  play(frames, {fps = 8, loop = true, then} = {}) { this.anim = {frames, fps, loop, then, t: 0}; }
+  // turn to an angle measured in turnaround views (0 = front, 2 = side, 4 = back; fractional = in between)
+  turn(views) {
+    this.anim = null;
+    const n = SETS.turn.length, v = ((views % n) + n) % n, i = Math.floor(v);
+    const f = Math.min(1, Math.max(0, (v - i - .3) / .4));  // hold each view, fade quickly between them
+    this.pose(SETS.turn[i], SETS.turn[(i + 1) % n], f * f * (3 - 2 * f));
+  }
   resize() {
     const {clientWidth: w, clientHeight: h} = this.canvas;
-    if (!w || !h) return;
     const ratio = Math.min(devicePixelRatio || 1, 2);
-    if (this.canvas.width !== Math.round(w * ratio)) this.renderer.setPixelRatio(ratio), this.renderer.setSize(w, h, false);
+    if (w && this.canvas.width !== Math.round(w * ratio)) { this.canvas.width = Math.round(w * ratio); this.canvas.height = Math.round(h * ratio); }
   }
   render(dt) {
-    this.mixer.update(dt);
-    this.model.rotation.y += (this.yaw - this.model.rotation.y) * Math.min(1, dt * 6);
+    this.time += dt;
+    const anim = this.anim;
+    if (anim) {
+      anim.t += dt * anim.fps;
+      const n = anim.frames.length;
+      if (!anim.loop && anim.t >= n - 1) { this.pose(anim.frames[n - 1]); this.anim = null; anim.then?.(); }
+      else {
+        const k = Math.floor(anim.t) % n;
+        this.pose(anim.frames[k]);  // poses change on the beat, like hand-drawn frames
+      }
+    }
+    this.tilt += (this.targetTilt - this.tilt) * Math.min(1, dt * 6);
     this.resize();
-    this.renderer.render(this.scene, this.camera);
+    const {gl, u} = this;
+    gl.viewport(0, 0, this.canvas.width, this.canvas.height);
+    gl.clearColor(0, 0, 0, 0);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.uniform4fv(u.frameA, this.rect(this.a));
+    gl.uniform4fv(u.frameB, this.rect(this.b));
+    gl.uniform1f(u.blend, this.blend);
+    gl.uniform1f(u.tilt, this.tilt);
+    gl.uniform1f(u.shade, this.tilt);
+    gl.uniform1f(u.bob, this.bob ? Math.sin(this.time * 2.2) * .012 : 0);
+    gl.uniform1f(u.squash, this.bob ? 1 + Math.sin(this.time * 2.2 + 1.2) * .006 : 1);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   }
 }
 
-const start = gltf => {
+const start = image => {
   const heroCanvas = document.createElement('canvas');
   heroCanvas.className = 'skunkie-canvas';
   heroCanvas.setAttribute('aria-hidden', 'true');
   hit.querySelector('.skunkie-body').append(heroCanvas);
-  const hero = new View(heroCanvas, gltf);
-  const idle = () => hero.play('idle');
-  if (reduceMotion) { hero.play('idle'); hero.render(0); stage.classList.add('is-3d'); hit.addEventListener('click', say); return; }
-  hero.play('wave', {once: true, fade: 0, then: idle});
-  hit.addEventListener('click', () => { hero.play('dance', {once: true, fade: .15, then: idle}); notes(hit); say(); });
-  addEventListener('pointermove', e => { hero.yaw = ((e.clientX / innerWidth) - .5) * .7; }, {passive: true});
+  const hero = new View(heroCanvas, image);
+  if (reduceMotion) {
+    hero.bob = false; hero.render(0); stage.classList.add('is-3d'); hit.addEventListener('click', say); return;
+  }
+
+  // Hero: a full turn to say hello, then he watches the pointer. Drag to spin him, tap to dance.
+  let angle = 0, look = 0, busy = false, spin = 8;
+  const dance = () => {
+    busy = true;
+    hero.play([...SETS.dance, ...SETS.dance], {fps: 7, loop: false, then: () => { spin = 8; busy = false; }});
+  };
+  addEventListener('pointermove', e => {
+    const box = hit.getBoundingClientRect();
+    const dx = (e.clientX - (box.left + box.width / 2)) / innerWidth;
+    look = Math.max(-1, Math.min(1, dx * 3));  // up to one view (45 degrees) either way
+  }, {passive: true});
+  let drag = null;
+  hit.addEventListener('pointerdown', e => { drag = {x: e.clientX, moved: false}; hit.setPointerCapture?.(e.pointerId); });
+  hit.addEventListener('pointermove', e => {
+    if (!drag) return;
+    const dx = e.clientX - drag.x;
+    if (Math.abs(dx) > 6) drag.moved = true;
+    if (drag.moved) { busy = false; hero.anim = null; spin = 0; angle += dx / 38; drag.x = e.clientX; }
+  });
+  hit.addEventListener('pointerup', () => { if (drag?.moved) hit.dataset.dragged = '1'; drag = null; });
+  hit.addEventListener('click', () => {
+    if (hit.dataset.dragged) { delete hit.dataset.dragged; return; }
+    dance(); notes(hit); say();
+  });
 
   // Scroll companion
   const companion = document.createElement('div');
@@ -112,20 +187,19 @@ const start = gltf => {
   companion.innerHTML = '<div class="skunkie-ladder"></div><button type="button" tabindex="-1" class="skunkie-mini"><canvas class="skunkie-canvas"></canvas></button>';
   document.body.append(companion);
   const mini = companion.querySelector('.skunkie-mini');
-  const little = new View(mini.querySelector('canvas'), gltf);
-  little.camera.position.set(0, .55, 3.1);
-  little.camera.lookAt(0, .48, 0);
+  const little = new View(mini.querySelector('canvas'), image);
+  little.bob = false;
   let mode = '', dancing = false;
   const setMode = next => {
     if (next === mode || dancing) return;
     mode = next;
-    if (next === 'hang') little.play('slide', {speed: .35});
-    else if (next === 'slide') little.play('slide', {fade: .15});
-    else little.play('rocket', {fade: .12});
+    if (next === 'hang') little.play([SETS.slide[3], SETS.climb[3]], {fps: .5});
+    else if (next === 'slide') little.play(SETS.slide, {fps: 9});
+    else little.play(SETS.rocket, {fps: 10});
   };
   mini.addEventListener('click', () => {
     dancing = true;
-    little.play('dance', {once: true, fade: .15, then: () => { dancing = false; mode = ''; setMode('hang'); }});
+    little.play(SETS.dance, {fps: 7, loop: false, then: () => { dancing = false; mode = ''; setMode('hang'); }});
     notes(mini);
   });
   let visible = false, heroVisible = true, y = -200, target = -200;
@@ -147,11 +221,23 @@ const start = gltf => {
   addEventListener('resize', measure);
   measure();
 
-  const timer = new Timer();
-  const loop = time => {
-    timer.update(time);
-    const dt = Math.min(timer.getDelta(), .05);
-    if (heroVisible) hero.render(dt);
+  let last = performance.now();
+  const loop = now => {
+    const dt = Math.min((now - last) / 1000, .05);
+    last = now;
+    if (heroVisible) {
+      if (!busy) {
+        if (spin > 0) { const step = Math.min(spin, dt * 3.2); spin -= step; angle += step; }  // the hello turn
+        else if (!drag?.moved) {
+          // settle on the nearest front-facing turn, then follow the pointer
+          const n = SETS.turn.length, home = Math.round(angle / n) * n;
+          angle += (home + look - angle) * Math.min(1, dt * 4);
+        }
+        hero.turn(angle);
+      }
+      hero.targetTilt = busy ? 0 : look * .18;
+      hero.render(dt);
+    }
     const diff = target - y;
     const moving = Math.abs(diff) > .5;
     if (moving) { y += diff * Math.min(1, dt * 7); setMode(diff > 0 ? 'slide' : 'rocket'); }
@@ -164,26 +250,17 @@ const start = gltf => {
   stage.classList.add('is-3d');
 };
 
-// The face markings ship as a separate image: the CSP blocks the blob: URLs that embedded
-// glTF images need, while a plain same-origin image is allowed.
-const withFace = gltf => {
-  const done = () => start(gltf);
-  new TextureLoader().load(globalThis.SKUNKIE_FACE || stage.dataset.face || 'assets/skunkie-face.webp', tex => {
-    tex.flipY = false;
-    tex.colorSpace = SRGBColorSpace;
-    tex.anisotropy = 4;
-    gltf.scene.traverse(o => {
-      if (o.material && o.material.name === 'Face markings') { o.material.map = tex; o.material.needsUpdate = true; }
-    });
-    done();
-  }, undefined, done);
+const webgl = () => {
+  try { const c = document.createElement('canvas'); return !!(c.getContext('webgl2') || c.getContext('webgl')); }
+  catch { return false; }
 };
 
 if (stage && hit && webgl()) {
-  const loader = new GLTFLoader();
-  const inline = globalThis.SKUNKIE_GLB; // base64 model, used only by offline previews
-  if (inline) loader.parse(Uint8Array.from(atob(inline), c => c.charCodeAt(0)).buffer, '', withFace, () => {});
-  else loader.load(stage.dataset.model || 'assets/skunkie.glb', withFace, undefined, () => {});
+  const image = new Image();
+  image.decoding = 'async';
+  image.onload = () => { try { start(image); } catch { hit.addEventListener('click', say); } };
+  image.onerror = () => hit.addEventListener('click', say);
+  image.src = globalThis.SKUNKIE_ATLAS || stage.dataset.atlas || 'assets/skunkie-atlas.webp';
 } else if (hit) {
   hit.addEventListener('click', say);
 }
