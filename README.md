@@ -23,6 +23,6 @@ The shared reference-style header uses `header.css`, `header.js` and the early `
 
 ## Skunkie (home hero)
 
-Skunkie, the mascot, is a real-time 3D model: `assets/skunkie.glb` (rigged; clips `idle`, `wave`, `dance`, `slide`, `rocket`). The model is built with free tools from a Blender script kept with the artwork in `skunkworks-academy/portal` (`assets/skunkie-3d/`). `assets/skunkie-poster.webp` paints first and stays as the fallback without WebGL.
+Skunkie, the mascot, is a real-time 3D model: `assets/skunkie.glb` (rigged; clips `idle`, `wave`, `dance`, `slide`, `rocket`). The model is built with free tools from a Blender script kept with the artwork in `skunkworks-academy/portal` (`assets/skunkie-3d/`). Its face markings are a separate image, `assets/skunkie-face.webp` (the CSP blocks the blob: URLs that images embedded in a GLB need), so `assets/skunkie.glb` is the portal's `skunkie-web.glb` with its texture removed. `assets/skunkie-poster.webp` paints first and stays as the fallback without WebGL.
 
 `skunkie.js` is a bundled ES module (three.js 0.181 + `scripts/skunkie/main.mjs`), because the CSP only allows same-origin scripts and the site has no build step. To rebuild after editing `main.mjs`: `npm i --no-save three@0.181.0 esbuild && node scripts/skunkie/build.mjs`.

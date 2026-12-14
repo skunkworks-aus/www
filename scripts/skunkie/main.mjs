@@ -3,7 +3,7 @@
 // screen: slides down when scrolling down, fires his rocket jets to go back up.
 // Source for /skunkie.js. Build: node scripts/skunkie/build.mjs (see README).
 import {WebGLRenderer, Scene, PerspectiveCamera, AnimationMixer, LoopOnce, LoopRepeat, PMREMGenerator,
-  DirectionalLight, ACESFilmicToneMapping, SRGBColorSpace, Timer} from 'three';
+  DirectionalLight, ACESFilmicToneMapping, SRGBColorSpace, Timer, TextureLoader} from 'three';
 import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js';
 import {RoomEnvironment} from 'three/examples/jsm/environments/RoomEnvironment.js';
 import {clone} from 'three/examples/jsm/utils/SkeletonUtils.js';
@@ -164,11 +164,26 @@ const start = gltf => {
   stage.classList.add('is-3d');
 };
 
+// The face markings ship as a separate image: the CSP blocks the blob: URLs that embedded
+// glTF images need, while a plain same-origin image is allowed.
+const withFace = gltf => {
+  const done = () => start(gltf);
+  new TextureLoader().load(globalThis.SKUNKIE_FACE || stage.dataset.face || 'assets/skunkie-face.webp', tex => {
+    tex.flipY = false;
+    tex.colorSpace = SRGBColorSpace;
+    tex.anisotropy = 4;
+    gltf.scene.traverse(o => {
+      if (o.material && o.material.name === 'Face markings') { o.material.map = tex; o.material.needsUpdate = true; }
+    });
+    done();
+  }, undefined, done);
+};
+
 if (stage && hit && webgl()) {
   const loader = new GLTFLoader();
   const inline = globalThis.SKUNKIE_GLB; // base64 model, used only by offline previews
-  if (inline) loader.parse(Uint8Array.from(atob(inline), c => c.charCodeAt(0)).buffer, '', start, () => {});
-  else loader.load(stage.dataset.model || 'assets/skunkie.glb', start, undefined, () => {});
+  if (inline) loader.parse(Uint8Array.from(atob(inline), c => c.charCodeAt(0)).buffer, '', withFace, () => {});
+  else loader.load(stage.dataset.model || 'assets/skunkie.glb', withFace, undefined, () => {});
 } else if (hit) {
   hit.addEventListener('click', say);
 }
