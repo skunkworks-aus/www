@@ -1,6 +1,6 @@
 // Skunkie, drawn with WebGL from the original rendered artwork (assets/skunkie-atlas.webp).
 // The atlas holds an eight-view turnaround, so he can turn toward the pointer, spin when
-// dragged and do a full turn when he arrives; plus dance and rocket-boot frames.
+// dragged and do a full turn when he arrives; plus rocket-boot frames. Tap him and he asks what you need.
 // Once the hero scrolls away he follows the reader down the edge of the screen on his rocket boots.
 // Source for /skunkie.js. Build: node scripts/skunkie/build.mjs (see README).
 
@@ -12,30 +12,62 @@ const SETS = {turn: [0, 1, 2, 3, 4, 5, 6, 7], dance: [8, 9, 10, 11, 12, 13], sli
 const stage = document.querySelector('.skunkie-stage');
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const hit = stage?.querySelector('.skunkie-hit');
-const bubble = stage?.querySelector('.skunkie-bubble');
-const lines = ['Watch this!', 'Busting a move!', 'Websites? Easy.', 'Admin? Automated.', 'Tech sorted. Time to dance.', 'One more?'];
-let lineIndex = 0, bubbleTimer;
-
-const say = () => {
-  if (!bubble) return;
-  bubble.textContent = lines[lineIndex++ % lines.length];
-  bubble.classList.add('is-on');
-  clearTimeout(bubbleTimer);
-  bubbleTimer = setTimeout(() => bubble.classList.remove('is-on'), 1900);
+// Tap Skunkie and he asks what you need, with three places to go.
+const CHOICES = [
+  ['A new website', 'websites.html'],
+  ['Automate my admin', 'automation.html'],
+  ['Talk to someone', 'contact.html'],
+];
+let menu = null, opener = null, openedAt = 0;
+const closeAsk = () => {
+  if (!menu?.classList.contains('is-on')) return;
+  menu.classList.remove('is-on');
+  opener?.setAttribute('aria-expanded', 'false');
+  opener = null;
 };
-const notes = el => {
-  if (reduceMotion) return;
-  const box = el.getBoundingClientRect();
-  for (let i = 0; i < 3; i++) {
-    const n = document.createElement('span');
-    n.className = 'sk-note'; n.textContent = i % 2 ? '♫' : '♪'; n.setAttribute('aria-hidden', 'true');
-    n.style.left = (box.left + box.width * (.15 + .3 * i) + scrollX) + 'px';
-    n.style.top = (box.top + box.height * .2 + scrollY) + 'px';
-    n.style.animationDelay = (i * .18) + 's';
-    document.body.append(n);
-    setTimeout(() => n.remove(), 1800);
+const buildAsk = () => {
+  menu = document.createElement('div');
+  menu.className = 'skunkie-ask';
+  menu.setAttribute('role', 'dialog');
+  menu.setAttribute('aria-label', 'Skunkie asks what you need');
+  const q = document.createElement('p');
+  q.className = 'skunkie-ask-q';
+  q.textContent = 'Hi! What do you need?';
+  const list = document.createElement('ul');
+  for (const [label, href] of CHOICES) {
+    const li = document.createElement('li'), a = document.createElement('a');
+    a.href = href; a.textContent = label;
+    li.append(a); list.append(li);
   }
+  menu.append(q, list);
+  document.body.append(menu);
+  addEventListener('keydown', e => { if (e.key === 'Escape' && menu.classList.contains('is-on')) { const o = opener; closeAsk(); o?.focus?.(); } });
+  addEventListener('pointerdown', e => { if (!menu.contains(e.target) && !opener?.contains(e.target)) closeAsk(); });
+  addEventListener('scroll', () => { if (Math.abs(scrollY - openedAt) > 40) closeAsk(); }, {passive: true});  // a nudge is fine
+  addEventListener('resize', closeAsk);
 };
+// open the question next to whichever Skunkie was tapped: beside him where there is room
+const ask = (el, from = el) => {
+  if (!menu) buildAsk();
+  if (opener === el && menu.classList.contains('is-on')) { closeAsk(); return; }
+  closeAsk();
+  opener = el;
+  openedAt = scrollY;
+  el.setAttribute('aria-expanded', 'true');
+  menu.style.left = menu.style.top = '0px';
+  menu.classList.add('is-on');
+  const box = from.getBoundingClientRect(), m = menu.getBoundingClientRect(), gap = 10;
+  let left = box.left + box.width * .62, side = 'right';
+  if (left + m.width > innerWidth - gap) { left = box.left - m.width - gap; side = 'left'; }
+  left = Math.max(gap, Math.min(innerWidth - m.width - gap, left));
+  const top = Math.max(gap, Math.min(innerHeight - m.height - gap, box.top + box.height * .08));
+  menu.dataset.side = side;
+  menu.style.left = left + 'px';
+  menu.style.top = top + 'px';
+  menu.querySelector('a').focus({preventScroll: true});
+};
+if (hit) { hit.setAttribute('aria-haspopup', 'dialog'); hit.setAttribute('aria-expanded', 'false'); }
+const askHero = () => ask(hit, hit.querySelector('.skunkie-body') || hit);
 
 const VERT = `
 attribute vec2 corner;
@@ -151,15 +183,11 @@ const start = image => {
   hit.querySelector('.skunkie-body').append(heroCanvas);
   const hero = new View(heroCanvas, image);
   if (reduceMotion) {
-    hero.bob = false; hero.render(0); stage.classList.add('is-3d'); hit.addEventListener('click', say); return;
+    hero.bob = false; hero.render(0); stage.classList.add('is-3d'); hit.addEventListener('click', askHero); return;
   }
 
-  // Hero: a full turn to say hello, then he watches the pointer. Drag to spin him, tap to dance.
-  let angle = 0, look = 0, busy = false, spin = 8;
-  const dance = () => {
-    busy = true;
-    hero.play([...SETS.dance, ...SETS.dance], {fps: 7, loop: false, then: () => { spin = 8; busy = false; }});
-  };
+  // Hero: a full turn to say hello, then he watches the pointer. Drag to spin him, tap and he asks what you need.
+  let angle = 0, look = 0, spin = 8;
   addEventListener('pointermove', e => {
     const box = hit.getBoundingClientRect();
     const dx = (e.clientX - (box.left + box.width / 2)) / innerWidth;
@@ -171,12 +199,12 @@ const start = image => {
     if (!drag) return;
     const dx = e.clientX - drag.x;
     if (Math.abs(dx) > 6) drag.moved = true;
-    if (drag.moved) { busy = false; hero.anim = null; spin = 0; angle += dx / 38; drag.x = e.clientX; }
+    if (drag.moved) { spin = 0; angle += dx / 38; drag.x = e.clientX; }
   });
   hit.addEventListener('pointerup', () => { if (drag?.moved) hit.dataset.dragged = '1'; drag = null; });
   hit.addEventListener('click', () => {
     if (hit.dataset.dragged) { delete hit.dataset.dragged; return; }
-    dance(); notes(hit); say();
+    askHero();
   });
 
   // Scroll companion
@@ -187,17 +215,15 @@ const start = image => {
   document.body.append(companion);
   const mini = companion.querySelector('.skunkie-mini');
   const little = new View(mini.querySelector('canvas'), image);
-  let mode = '', dancing = false;
+  let mode = '';
   const setMode = next => {  // rocket boots all the time: fast while flying, a gentle hover at rest
-    if (next === mode || dancing) return;
+    if (next === mode) return;
     mode = next;
     if (next === 'hover') little.play([SETS.rocket[2]], {fps: 1});  // one steady pose; the bob is done in the loop
     else little.play(SETS.rocket, {fps: 10});
   };
   mini.addEventListener('click', () => {
-    dancing = true;
-    little.play(SETS.dance, {fps: 7, loop: false, then: () => { dancing = false; mode = ''; setMode('hover'); }});
-    notes(mini);
+    ask(mini);
   });
   // When the hero scrolls away, Skunkie shrinks and jumps from the hero to the edge of the
   // screen, then boosts up and down with the page. Scrolling back, he jumps home again.
@@ -220,15 +246,17 @@ const start = image => {
     // size the small canvas for the biggest point of the jump once, rather than on every frame
     little.zoom = Math.max(1, Math.ceil(home.s * 4) / 4);
     if (dir < 0) { spin = 0; angle = Math.round(angle / SETS.turn.length) * SETS.turn.length; }  // he lands facing front
-    dancing = false;
+    closeAsk();
     companion.classList.add('is-visible');
     stage.classList.add('is-away');
   };
   new IntersectionObserver(([entry]) => { heroVisible = entry.isIntersecting; }).observe(stage);
-  // He leaves as soon as the reader starts scrolling (the home page is short), and goes home at the top.
+  // He leaves once the reader has scrolled a good way down (the home page is short), and goes home near the top.
   const onScroll = () => {
     measure();
-    const next = away ? scrollY > 16 : scrollY > 48;
+    // leave partway down, so on a phone you can still scroll him into view and tap him
+    const max = document.documentElement.scrollHeight - innerHeight;
+    const next = away ? scrollY > Math.max(16, max * .35) : scrollY > Math.max(48, max * .6);
     if (next !== away) { away = next; leap(away ? 1 : -1); }
   };
   addEventListener('scroll', onScroll, {passive: true});
@@ -240,7 +268,7 @@ const start = image => {
     const dt = Math.min((now - last) / 1000, .05);
     last = now;
     if (heroVisible) {
-      if (!busy) {
+      {
         if (spin > 0) { const step = Math.min(spin, dt * 3.2); spin -= step; angle += step; }  // the hello turn
         else if (!drag?.moved) {
           // settle on the nearest front-facing turn, then follow the pointer
@@ -249,7 +277,7 @@ const start = image => {
         }
         hero.turn(angle);
       }
-      hero.targetTilt = busy ? 0 : look * .18;
+      hero.targetTilt = look * .18;
       hero.render(dt);
     }
     let x = 0, s = 1, tilt = 0;
@@ -302,9 +330,9 @@ const webgl = () => {
 if (stage && hit && webgl()) {
   const image = new Image();
   image.decoding = 'async';
-  image.onload = () => { try { start(image); } catch { hit.addEventListener('click', say); } };
-  image.onerror = () => hit.addEventListener('click', say);
+  image.onload = () => { try { start(image); } catch { hit.addEventListener('click', askHero); } };
+  image.onerror = () => hit.addEventListener('click', askHero);
   image.src = globalThis.SKUNKIE_ATLAS || stage.dataset.atlas || 'assets/skunkie-atlas.webp';
 } else if (hit) {
-  hit.addEventListener('click', say);
+  hit.addEventListener('click', askHero);
 }
