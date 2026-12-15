@@ -1,7 +1,9 @@
 import { CONFIG, session, startEmail, finishEmail, startMicrosoft, finishMicrosoft } from './portal.js';
 
 const params = new URLSearchParams(location.search);
-const next = /^[\w-]+\.html$/.test(params.get('next') || '') ? params.get('next') : 'dashboard.html';
+// Only these pages can be the next stop after signing in.
+const PAGES = { 'dashboard.html': 'dashboard.html', 'crm.html': 'crm.html' };
+const next = PAGES[params.get('next')] || 'dashboard.html';
 const $ = selector => document.querySelector(selector);
 const status = $('#signin-status');
 const say = (text, error = false) => { status.textContent = text; status.classList.toggle('form-error', error); status.hidden = !text; };
@@ -55,7 +57,7 @@ $('#code-back').addEventListener('click', () => { codeForm.hidden = true; emailF
 (async () => {
   try {
     const target = await finishMicrosoft();
-    if (target) { say('Signed in. Taking you to your account…'); location.replace(target); return; }
+    if (target) { say('Signed in. Taking you to your account…'); location.replace(PAGES[target] || 'dashboard.html'); return; }
   } catch (error) { say(error.message, true); return; }
   if (session()) location.replace(next);
   if (location.hash === '#create') emailForm.email.focus();

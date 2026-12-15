@@ -88,7 +88,7 @@ export async function startMicrosoft({ next = 'dashboard.html' } = {}) {
   const challenge = b64url(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier)));
   const state = randomText(16);
   const nonce = randomText(16);
-  store.set(PENDING, { verifier, state, nonce, next: /^[\w-]+\.html$/.test(next) ? next : 'dashboard.html' }, sessionStorage);
+  store.set(PENDING, { verifier, state, nonce, next: next === 'crm.html' ? 'crm.html' : 'dashboard.html' }, sessionStorage);
   const params = new URLSearchParams({
     client_id: CONFIG.clientId, response_type: 'code', redirect_uri: accountBase(), response_mode: 'query',
     scope: 'openid profile email offline_access https://graph.microsoft.com/User.Read',
@@ -121,7 +121,7 @@ export async function finishMicrosoft() {
   if (!claims || claims.nonce !== pending.nonce) throw new Error('Microsoft sign-in could not be checked. Please try again.');
   keep(await api('microsoft', { method: 'POST', body: { idToken: tokens.id_token }, auth: false }));
   store.set(MICROSOFT, { tenant: claims.tid, refresh: tokens.refresh_token, username: claims.preferred_username || '' });
-  return pending.next;
+  return pending.next === 'crm.html' ? 'crm.html' : 'dashboard.html';
 }
 
 // An access token for Microsoft Graph with SharePoint access, as the signed-in person. Kept in memory only.
