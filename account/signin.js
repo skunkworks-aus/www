@@ -3,7 +3,8 @@ import { CONFIG, session, startEmail, finishEmail, startMicrosoft, finishMicroso
 const params = new URLSearchParams(location.search);
 // Only these pages can be the next stop after signing in.
 const PAGES = { 'dashboard.html': 'dashboard.html', 'crm.html': 'crm.html' };
-const next = PAGES[params.get('next')] || 'dashboard.html';
+const pick = page => (Object.hasOwn(PAGES, page) ? PAGES[page] : 'dashboard.html');
+const next = pick(params.get('next'));
 const $ = selector => document.querySelector(selector);
 const status = $('#signin-status');
 const say = (text, error = false) => { status.textContent = text; status.classList.toggle('form-error', error); status.hidden = !text; };
@@ -57,7 +58,7 @@ $('#code-back').addEventListener('click', () => { codeForm.hidden = true; emailF
 (async () => {
   try {
     const target = await finishMicrosoft();
-    if (target) { say('Signed in. Taking you to your account…'); location.replace(PAGES[target] || 'dashboard.html'); return; }
+    if (target) { say('Signed in. Taking you to your account…'); location.replace(pick(target)); return; }
   } catch (error) { say(error.message, true); return; }
   if (session()) location.replace(next);
   if (location.hash === '#create') emailForm.email.focus();
