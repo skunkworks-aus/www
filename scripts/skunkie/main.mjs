@@ -252,11 +252,12 @@ const start = image => {
   const mini = companion.querySelector('.skunkie-mini');
   const little = new View(mini.querySelector('canvas'), image);
   let mode = '';
-  const setMode = next => {  // rocket boots all the time: fast while flying, a gentle hover at rest
+  const setMode = next => {  // rocket boots all the time, flying or hovering
     if (next === mode) return;
     mode = next;
-    if (next === 'hover') little.play([SETS.rocket[2]], {fps: 1});  // one steady pose; the bob is done in the loop
-    else little.play(SETS.rocket, {fps: 10});
+    // one steady rocket-boots pose (the other rocket frames punch and wave, which reads as dancing);
+    // the motion comes from the spring, tilt and hover bob in the loop
+    little.pose(SETS.rocket[0]);
   };
   mini.addEventListener('click', () => {
     ask(mini);
