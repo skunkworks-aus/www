@@ -41,4 +41,8 @@
 .site-search li a{display:flex;align-items:center;justify-content:space-between;gap:15px;padding:14px 8px;min-height:48px;font-size:14px;text-decoration:none}
 .site-search li a:hover{background:var(--site-hover)}
 .site-search #search-empty{font-size:14px;line-height:1.6;margin-bottom:0}
+.brand-header .header-account{position:relative;text-decoration:none}
+.brand-header .header-account.has-initial svg{display:none}
+.header-account-initial{display:flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:50%;background:var(--site-text);color:var(--site-bg);font:650 13px/1 Geist,Arial,sans-serif}
+.header-account-initial[hidden]{display:none}
 @media(max-width:600px){.site-header.brand-header{padding:0 8px;gap:4px;height:64px;min-height:64px}.brand-header .brand{gap:7px;font-size:15px}.brand-header .brand small{font-size:10px;margin-top:3px}.brand-header .brand-mark{width:29px;height:29px;padding:5px}.brand-header .header-icon{width:36px;padding:7px}.brand-header .header-icon svg{width:21px;height:21px}.header-tools{gap:0}.brand-header .header-resources,.header-contact,.header-divider{display:none}.brand-header #site-navigation{max-height:calc(100svh - 64px)}.site-search{padding:18px}.site-search .search-heading h2{font-size:23px}}

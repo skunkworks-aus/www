@@ -26,3 +26,13 @@ The shared reference-style header uses `header.css`, `header.js` and the early `
 Skunkie, the mascot, is drawn with WebGL from the original rendered artwork. `assets/skunkie-atlas.webp` holds 20 frames (a sixteen-view turnaround, 22.5 degrees apart, and rocket boots), the `skunkie-atlas-v4-site` output of `scripts/build-skunkie-atlas-v4.py` in `skunkworks-academy/portal`, where the source strips live. If you rebuild the atlas, keep the frame lists in `scripts/skunkie/main.mjs` in step with its `skunkie-atlas-v4.json`. He turns toward the pointer, spins when dragged, asks "What do you need?" with three links when tapped, and "None of the above" shows the next set (CHOICE_SETS in main.mjs), and follows the reader down the edge of the screen on rocket boots. `assets/skunkie-poster.webp` paints first and stays as the fallback without WebGL or with reduced motion.
 
 `skunkie.js` is `scripts/skunkie/main.mjs` minified (plain WebGL, no libraries), because the CSP only allows same-origin scripts and the site has no build step. To rebuild after editing `main.mjs`: `npm i --no-save esbuild && node scripts/skunkie/build.mjs`.
+
+## Sign in, account dashboard and sales CRM (`account/`)
+
+- The person icon in the header is the **Sign in** button (`data-account-link`). `header.js` switches it to the dashboard and shows the person's initial when a session is saved in this browser.
+- `account/index.html` signs people in with Microsoft (authorisation code with PKCE, no library, no secret) or an emailed 6-digit code. Sessions come from the sign-in service in `skunkworks-aus/forms-api` (`/api/portal`, see its SETUP.md section 7). Release that first.
+- `account/dashboard.html` shows tabs by level: customer (account, get help, quotes and invoices, services, store orders), staff (Tools), sales (Tools, CRM) and admin (everything plus Users and levels).
+- `account/crm.html` is the sales CRM. It reads and writes the SharePoint Sales Hub through Microsoft Graph as the signed-in person, so SharePoint's "edit only your own items" rule still applies. List ids and choice values are at the top of `account/crm.js`; they must match SharePoint exactly. Set `PRICES_ARE_PLACEHOLDERS` to false once real prices are in the Products list.
+- Microsoft sign-in stays off until `clientId` in `account/portal.js` holds the app registration's Application (client) ID.
+- The account pages are `noindex` and allow connections to Microsoft sign-in, Graph and the SharePoint site in their security policy; no other page does.
+- Store orders link to the Shopify store's own sign-in. One shared login with the store needs Shopify Plus.
