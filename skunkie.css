@@ -1,0 +1,52 @@
+/* Skunkie, the Skunkworks mascot, drawn with WebGL from the original artwork (assets/skunkie-atlas.webp):
+   hero character and scroll companion. Behaviour lives in skunkie.js. */
+:root{--sk-glow:rgba(70,190,255,.14);--sk-floor:rgba(0,0,0,.45)}
+:root[data-theme=light]{--sk-glow:rgba(23,120,200,.07);--sk-floor:rgba(23,23,25,.16)}
+
+.skunkie-body{position:relative;display:block;width:100%;aspect-ratio:400/640}
+.skunkie-poster{display:block;width:100%;height:100%;transition:opacity .3s}
+.skunkie-canvas{position:absolute;inset:0;display:block;width:100%;height:100%}
+.is-3d .skunkie-poster{opacity:0}
+
+/* Hero stage */
+.skunkie-stage{position:relative;display:grid;justify-items:center;gap:4px;width:100%;max-width:400px;justify-self:end;align-self:center}
+.skunkie-stage::before{content:'';position:absolute;z-index:-1;left:50%;top:44%;width:120%;aspect-ratio:1;transform:translate(-50%,-50%);border:1px solid var(--site-line);border-radius:50%;background:radial-gradient(circle,var(--sk-glow) 0 40%,transparent 70%)}
+.skunkie-hit{position:relative;display:block;width:min(100%,330px);padding:0;margin:0;border:0;background:none;color:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+.skunkie-hit::after{content:'';position:absolute;z-index:-1;left:22%;right:22%;bottom:2.5%;height:5%;border-radius:50%;background:radial-gradient(closest-side,var(--sk-floor),transparent)}
+.skunkie-hit:focus-visible{outline:2px solid currentColor;outline-offset:6px;border-radius:24px}
+.skunkie-hint{margin:0;font:500 12px/1.5 Geist,Arial,sans-serif;letter-spacing:.02em;color:#cfcfcb}
+:root[data-theme=light] .skunkie-hint{color:var(--site-secondary)}
+.skunkie-stage .skunkie-hint{transition:opacity .3s,transform .3s}
+.skunkie-stage.is-away .skunkie-hit{opacity:0}
+.skunkie-stage.is-away .skunkie-hint{opacity:0}
+
+/* "What do you need?": opens beside whichever Skunkie was tapped */
+.skunkie-ask{position:fixed;z-index:50;left:0;top:0;width:max-content;max-width:min(260px,calc(100vw - 20px));padding:14px;border-radius:18px 18px 18px 6px;background:var(--site-text,#fff);color:var(--site-bg,#0b0b0c);box-shadow:0 12px 36px rgba(0,0,0,.28);font:500 14px/1.35 Geist,Arial,sans-serif;visibility:hidden;opacity:0;transform:translateY(8px) scale(.96);transform-origin:0 0;transition:opacity .18s,transform .18s,visibility 0s .18s}
+.skunkie-ask[data-side=left]{border-radius:18px 6px 18px 18px;transform-origin:100% 0}
+.skunkie-ask.is-on{visibility:visible;opacity:1;transform:none;transition:opacity .18s,transform .18s}
+.skunkie-ask-q{margin:0 0 10px;font-weight:700;font-size:15px}
+.skunkie-ask ul{display:grid;gap:6px;margin:0;padding:0;list-style:none}
+.skunkie-ask a{display:block;padding:9px 12px;border:1px solid currentColor;border-radius:999px;color:inherit;text-decoration:none;font-weight:600;transition:background .15s,color .15s}
+.skunkie-ask a:hover,.skunkie-ask a:focus-visible{background:var(--site-bg,#0b0b0c);color:var(--site-text,#fff);outline:none}
+.skunkie-ask-more{display:block;margin:10px auto 0;padding:6px 10px;border:0;border-radius:999px;background:none;color:inherit;font:600 13px/1.3 Geist,Arial,sans-serif;text-decoration:underline;text-underline-offset:4px;opacity:.75;cursor:pointer}
+.skunkie-ask-more:hover,.skunkie-ask-more:focus-visible{opacity:1;outline:2px solid currentColor;outline-offset:2px}
+.skunkie-ask.is-reroll ul{animation:sk-reroll .25s ease-out}
+@keyframes sk-reroll{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){.skunkie-ask.is-reroll ul{animation:none}}
+
+/* Scroll companion: follows the reader on rocket boots */
+.skunkie-companion{position:fixed;z-index:40;top:14px;bottom:14px;right:8px;width:64px;pointer-events:none}
+.skunkie-mini{position:absolute;left:0;top:0;width:64px;aspect-ratio:400/640;padding:0;border:0;background:none;color:inherit;cursor:pointer;pointer-events:auto;will-change:transform;-webkit-tap-highlight-color:transparent;opacity:0;transform-origin:0 0}
+.skunkie-companion.is-visible .skunkie-mini{opacity:1}
+.skunkie-companion:not(.is-visible) .skunkie-mini{pointer-events:none}
+.skunkie-mini:focus-visible{outline:2px solid currentColor;outline-offset:3px;border-radius:12px}
+
+@media(max-width:800px){
+ .skunkie-stage{justify-self:center;width:min(70vw,290px)}
+ .skunkie-companion{width:48px;right:4px}
+ .skunkie-mini{width:48px}
+}
+@media(prefers-reduced-motion:reduce){
+ .skunkie-companion{display:none}
+ .skunkie-stage.is-away .skunkie-hit,.skunkie-stage.is-away .skunkie-hint{opacity:1;transform:none}
+}
