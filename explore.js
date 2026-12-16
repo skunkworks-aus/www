@@ -1,14 +1,14 @@
-// Explore Skunkworks: Skunkie comes apart along his joints, then his pieces rebuild themselves into each
-// service and finally back into him. Plain WebGL 2, no libraries (the CSP allows same-origin scripts only).
+// Explore Skunkworks: as the page scrolls, Skunkie lights up and transforms into each service, then back into himself.
+// He is always shown whole. Plain WebGL 2, no libraries (the CSP allows same-origin scripts only).
 //
 // How it works
 // - The page scrolls normally. Scroll position is turned into one number, the "story position":
 //   even steps are holds (a scene at rest), odd steps are the changes between scenes.
-// - A scene is a list of panels: a picture, a place in 3D and a size. Between scenes every panel is cut into
-//   chips; each chip flies from its place in the old scene to its place in the new one, and swaps picture on the way.
+// - A scene is a list of panels: a picture, a place in 3D and a size. For a change, every panel is cut into chips.
+//   The old scene lights up until only a glowing shape is left, the chips flow into the new shape, and the light fades.
 // - If the reader stops mid-change, the change finishes by itself. The page is never scrolled for them.
-// Artwork: assets/explore/parts.webp from scripts/explore/cut_parts.py. Without WebGL 2, or with reduced
-// motion, the page shows the still pictures already in the HTML instead.
+// Artwork: the poses in assets/skunkie. Without WebGL 2, or with reduced motion, the page shows the still pictures
+// already in the HTML instead.
 (() => {
   const page = document.querySelector('.explore');
   const stage = page?.querySelector('.xp-stage');
@@ -20,7 +20,6 @@
 
   const steps = [...page.querySelectorAll('.xp-step')];
   const trail = [...page.querySelectorAll('.xp-trail a')];
-  const tags = [...stage.querySelectorAll('.xp-tag')];
   const small = matchMedia('(max-width:800px)');
 
   const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
@@ -32,12 +31,9 @@
 
   /* ---------- The pictures ---------- */
 
-  // name: [x, y, width, height] in the sheet, then where it sits in the 800 x 1280 drawing (printed by cut_parts.py)
-  const SHEET = [1200, 920];
-  const PARTS = {
-    legs: [0, 0, 593, 521, 70, 737], head: [597, 0, 519, 503, 52, 22], armL: [0, 525, 362, 267, -95, 522],
-    armR: [366, 525, 320, 277, 430, 497], torso: [690, 525, 281, 364, 226, 461], tail: [975, 525, 213, 353, 513, 674],
-  };
+  // His poses, side by side in one sheet. Each drawing is 800 x 1280 (phones load the half-size files).
+  // The number makes his head the same size in every pose, so he never seems to grow or shrink.
+  const POSES = {wave: 1, gears: 1.2, laptop: 1.14, toolbox: 1.09, clipboard: 1.09};
   const ART = .72;  // stage units per pixel of the drawing. The stage is about 1080 x 980 units.
   const WHITE = '#eceef0', INK = '#17181b', DARK = '#1d1f23', BLUE = '#14b4f0', DEEP = '#08749e';
 
@@ -75,12 +71,18 @@
     word(c, title, 22, h - 48, 28, ink);
     word(c, sub, 22, h - 20, 20, mute, 450);
   };
+  const row = (name, title, sub, tone) => (c, w, h) => {
+    tone(c, w, h, 24);
+    icon(c, name, 30, h / 2 - 30, 60, tone === light ? DEEP : BLUE);
+    word(c, title, 116, h / 2 - 4, 33, tone === light ? INK : WHITE);
+    word(c, sub, 116, h / 2 + 32, 23, tone === light ? '#54575d' : '#a9adb5', 450);
+  };
   const module = (title, tone, right, below, body) => (c, w, h) => {  // keeps clear of the corner that the core covers
     tone(c, w, h, 26);
     const ink = tone === light ? INK : WHITE;
-    c.save(); c.translate(right ? 130 : 30, below ? 34 : 0);
-    word(c, title, 0, 54, 34, ink);
-    body(c, w - 160, ink, tone === light ? '#c9cdd2' : '#3d4148', tone === light ? DEEP : BLUE);
+    c.save(); c.translate(right ? 94 : 30, below ? 26 : 0);
+    word(c, title, 0, 56, 36, ink);
+    body(c, w - (right ? 124 : 60), ink, tone === light ? '#c9cdd2' : '#3d4148', tone === light ? DEEP : BLUE);
     c.restore();
   };
   const slab = (name, title, tone) => (c, w, h) => {
@@ -89,6 +91,7 @@
     word(c, title, 78, h / 2 + 10, 30, tone === light ? INK : WHITE);
     c.fillStyle = BLUE; round(c, w - 92, h / 2 - 5, 62, 10, 5); c.fill();
   };
+  const photo = (c, x, y, w, h, ...to) => { const k = art.wave.width / 800; c.drawImage(art.wave, x * k, y * k, w * k, h * k, ...to); };
   const MW = 440, MH = 330, SW = 760, SH = 62, SD = 330;
   const DRAW = {
     window: [860, 560, (c, w, h) => {
@@ -110,7 +113,7 @@
       const g = c.createLinearGradient(0, 0, w, h); g.addColorStop(0, '#bfe9fa'); g.addColorStop(1, '#4fc0ea');
       plate(c, w, h, 24, g, '#e2f6fd');
     }],
-    portrait: [360, 380, c => c.drawImage(art.wave, 40, 10, 720, 760, 0, 0, 360, 380)],  // waving, cut off at the foot of the photo
+    portrait: [360, 380, c => photo(c, 40, 10, 720, 760, 0, 0, 360, 380)],  // waving, cut off at the foot of the photo
     shop: [256, 136, card('bag', 'Online shop', 'Sell day and night')],
     bookings: [256, 136, card('date', 'Bookings', 'Into your calendar', dark)],
     google: [256, 136, card('pin', 'Google listing', 'Found on the map')],
@@ -120,7 +123,7 @@
       round(c, w / 2 - 28, 20, 56, 9, 5); c.fillStyle = DARK; c.fill();
       word(c, 'Easy to find.', 26, 78, 23); word(c, 'Easy to book.', 26, 105, 23);
       round(c, 26, 126, w - 52, 106, 14); c.fillStyle = '#8fd8f3'; c.fill();
-      c.drawImage(art.wave, 30, 10, 740, 530, 33, 134, 137, 98);
+      photo(c, 30, 10, 740, 530, 33, 134, 137, 98);
       round(c, 26, 248, w - 52, 46, 12); c.fillStyle = INK; c.fill(); word(c, 'Book a time', w / 2, 278, 20, '#fff', 600, 'center');
       ['Call', 'Directions'].forEach((t, i) => { round(c, 26 + i * 64, 308, i ? 84 : 56, 40, 10); c.fillStyle = '#dfe2e6'; c.fill(); word(c, t, 26 + i * 64 + (i ? 42 : 28), 334, 16, INK, 550, 'center'); });
     }],
@@ -132,19 +135,16 @@
       }
       c.setLineDash([]);
     }],
-    enquiry: [264, 176, card('mail', 'New enquiry', 'From your website')],
-    reply: [300, 188, card('pen', 'Reply drafted', 'AI writes a first version', dark)],
-    approve: [264, 176, card('person', 'You approve it', 'You press send')],
-    saved: [430, 124, (c, w, h) => {
-      dark(c, w, h); icon(c, 'person', 26, 34, 52, BLUE);
-      word(c, 'Customer list updated', 98, 58, 27, WHITE); word(c, 'No typing it in twice', 98, 88, 21, '#a9adb5', 450);
-    }],
+    enquiry: [440, 172, row('mail', 'New enquiry', 'From your website', light)],
+    reply: [440, 172, row('pen', 'Reply drafted', 'AI writes a first version', dark)],
+    approve: [440, 172, row('person', 'You approve it', 'You press send', light)],
+    saved: [440, 172, row('file', 'Records updated', 'No typing it in twice', dark)],
     token: [84, 84, (c, w, h) => { plate(c, w, h, 24, BLUE, '#a5e6fd'); icon(c, 'mail', 19, 19, 46, '#04202c'); }],
     tick: [54, 54, (c, w, h) => { plate(c, w, h, 27, BLUE, '#a5e6fd'); icon(c, 'tick', 12, 12, 30, '#04202c'); }],
     quote: [MW, MH, module('Quote tool', light, 0, 0, (c, w, ink, line, hue) => {
       ['Labour', 'Materials', 'Travel'].forEach((t, i) => {
         word(c, t, 0, 108 + i * 48, 25, ink, 450);
-        stroke(c, line, 8, `M${150} ${100 + i * 48}H${150 + [110, 70, 40][i]}`);
+        stroke(c, line, 8, `M${150} ${100 + i * 48}H${150 + [160, 100, 60][i]}`);
       });
       round(c, 0, 234, 180, 58, 14); c.fillStyle = hue; c.fill(); word(c, 'Send quote', 90, 271, 25, '#fff', 600, 'center');
     })],
@@ -163,10 +163,27 @@
     })],
     board: [MW, MH, module('Dashboard', light, 1, 1, (c, w, ink, line, hue) => {
       [['M', 92], ['T', 128], ['W', 78], ['T', 150], ['F', 112]].forEach(([t, v], i) => {
-        round(c, i * 56, 232 - v, 38, v, 9); c.fillStyle = i === 3 ? hue : line; c.fill();
-        word(c, t, i * 56 + 19, 264, 22, '#54575d', 500, 'center');
+        round(c, i * 64, 232 - v, 44, v, 9); c.fillStyle = i === 3 ? hue : line; c.fill();
+        word(c, t, i * 64 + 22, 264, 22, '#54575d', 500, 'center');
       });
     })],
+    core: [196, 196, (c, w) => {  // the ring from his chest
+      const ring = (k, fill) => { c.beginPath(); c.arc(w / 2, w / 2, w * k, 0, 7); c.fillStyle = fill; c.fill(); };
+      ring(.495, '#4a4e56'); ring(.48, DARK); ring(.36, BLUE); ring(.285, '#0f1012'); ring(.2, '#1d2c34');
+    }],
+    screen: [430, 276, (c, w, h) => {
+      plate(c, w, h, 18, DARK, '#4a4e56');
+      round(c, 14, 14, w - 28, h - 28, 8); c.fillStyle = '#f7f8f9'; c.fill();
+      c.beginPath(); c.arc(w / 2, 104, 42, 0, 7); c.fillStyle = BLUE; c.fill(); icon(c, 'tick', w / 2 - 27, 77, 54, '#04202c');
+      word(c, 'Everything running', w / 2, 196, 31, INK, 600, 'center');
+      word(c, 'Looked after in the background', w / 2, 228, 20, '#54575d', 450, 'center');
+    }],
+    keys: [450, 230, (c, w, h) => {
+      plate(c, w, h, 16, '#c6cad0', '#e4e6e9'); c.fillStyle = '#2b2e34';
+      for (let j = 0; j < 4; j++) for (let i = 0; i < 11; i++) { round(c, 26 + i * 36.500, 22 + j * 28, 31, 22, 4); c.fill(); }
+      round(c, w / 2 - 75, 148, 150, 66, 8); c.fillStyle = '#b3b8bf'; c.fill();
+    }],
+    lip: [450, 14, (c, w, h) => { c.fillStyle = '#a2a7ae'; c.fillRect(0, 0, w, h); }],
     s0: [SW, SH, slab('cloud', 'Backups', dark)], s1: [SW, SH, slab('shield', 'Security', light)], s2: [SW, SH, slab('laptop', 'Devices', dark)],
     s3: [SW, SH, slab('file', 'Files', light)], s4: [SW, SH, slab('mail', 'Email', dark)],
     topL: [SW / 2, SD / 2, (c, w, h) => { c.fillStyle = '#b9bdc4'; c.fillRect(0, 0, w, h); }],
@@ -177,11 +194,11 @@
     sideL: [40, 12, (c, w, h) => { c.fillStyle = '#8f949c'; c.fillRect(0, 0, w, h); }],
     sideD: [40, 12, (c, w, h) => { c.fillStyle = '#0f1012'; c.fillRect(0, 0, w, h); }],
   };
-  // The enquiry's trip: left hand, Skunkie, right hand, customer list (curves in stage units)
+  // The enquiry's trip from card to card (curves in stage units)
   const ROUTE = [
-    [[-392, 110], [-392, -60], [-250, -100], [-110, -100]],
-    [[110, -100], [250, -100], [392, -60], [392, 110]],
-    [[500, 120], [560, -240], [420, -372], [215, -372]],
+    [[5, 330], [150, 330], [215, 310], [215, 201]],
+    [[-5, 115], [-150, 115], [-215, 95], [-215, -14]],
+    [[5, -100], [150, -100], [215, -120], [215, -229]],
   ];
 
   /* ---------- The scenes ---------- */
@@ -191,32 +208,15 @@
     const [w, h] = DRAW[id], s = more.s || 1;
     return pose(id, 'ui', x, y, z, w * s, h * s, {pic: id, deep: 12, shadow: .5, ...more});
   };
-  const limb = (id, x, y, z, s, more) => {
-    const [, , w, h] = PARTS[id];
-    return pose(id, 'parts', x, y, z, w * ART * s, h * ART * s, {pic: id, relief: (id === 'head' ? 44 : 78) * s, ...more});
-  };
-  // how far each part travels when he comes apart: x, y, z, turn
-  const APART = {
-    tail: [128, -34, -90, -9], legs: [0, -62, 10, 0], armL: [-84, 4, 70, 6], torso: [0, 0, 0, 0], armR: [100, 4, 70, -6], head: [0, 62, 110, 3],
-  };
-  const skunkie = k => {
-    const s = mix(1, .84, k);
-    return Object.keys(APART).map((id, i) => {
-      const [, , w, h, ax, ay] = PARTS[id], [dx, dy, dz, turn] = APART[id];
-      const e = out(part(k, i * .03, .85 + i * .03));
-      return limb(id, ((ax + w / 2 - 385) * ART + dx * e) * s, ((640 - ay - h / 2) * ART + dy * e) * s + 6, dz * e, s, {rz: turn * e});
-    });
-  };
+  const skunkie = (name, s = POSES[name]) => pose(name, 'skunkie', 0, -437 + 616 * ART * s, 0, 800 * ART * s, 1280 * ART * s, {pic: name, relief: 60 * s});
   const along = ([a, b, c, d], t) => [0, 1].map(i => {
     const u = 1 - t;
     return u * u * u * a[i] + 3 * u * u * t * b[i] + 3 * u * t * t * c[i] + t * t * t * d[i];
   });
 
   const SCENES = [
-    // 0: whole, coming apart as soon as the reader scrolls. 1: in parts.
-    {panels: () => skunkie(0), floor: 1, yaw: () => -5},
-    {panels: () => skunkie(1), yaw: h => mix(5, -5, h)},
-    // 2: his face fronts a website; then it fits a phone
+    {panels: () => [skunkie('wave')], floor: 1, yaw: h => mix(-5, 3, h)},
+    // a website, which then fits a phone
     {panels: h => {
       const p = ease(part(h, .2, .75));
       return [
@@ -224,13 +224,13 @@
         ui('window', -55, 55, 0),
         ui('photo', 180, 95, 40),
         ui('portrait', 180, 120, 46, {deep: 0, shadow: 0}),
-        limb('head', 135.7, 178.2, 47, .5 / ART, {relief: 0, ghost: 1}),  // where his travelling head lands: exactly over the portrait
         ui('button', -344, -100, 34),
         ui('shop', -352, -240, 62), ui('bookings', -78, -240, 62), ui('google', 196, -240, 62),
         ...(p >= .5 ? [ui('phone', mix(250, 425, p), mix(-60, -150, p), mix(-70, 150, p), {ry: Math.sin(p * Math.PI) * 24})] : []),
       ];
     }, yaw: h => mix(15, -9, ease(h)), pitch: () => 4},
-    // 3: his hands pass an enquiry along: in, drafted, approved, filed
+    {panels: () => [skunkie('gears')], floor: 1, yaw: h => mix(5, -5, h)},
+    // automation: an enquiry goes from card to card
     {panels: h => {
       const t = part(h, .06, .9) * 3, leg = Math.min(2, Math.floor(t)), f = ease(part(t - leg, .16, .9));
       const [x, y] = along(ROUTE[leg], f);
@@ -239,45 +239,42 @@
       const tick = (id, k, px, py) => done(k) > .01 ? [ui('tick', px, py, 90, {id, s: done(k), shadow: 0, deep: 0, extra: 1})] : [];
       return [
         ui('lines', 0, 0, -30, {deep: 0, shadow: 0, loose: 1}),
-        limb('torso', 14, 71, 10, .7), limb('head', -14, 257, 50, .7, {rz: mix(2.5, -2.5, part(t, .6, 1.5))}),
-        limb('armL', -318, -34, 60, 1, {rz: -4 + 6 * Math.sin(Math.PI * part(t, 0, .5))}),
-        limb('armR', 318, -34, 60, 1, {rz: 4 - 6 * Math.sin(Math.PI * part(t, 1.7, 2.4))}),
-        ui('enquiry', -392, 200, 40, {s: pop(0)}), ui('reply', 0, -62, 40, {s: pop(.85)}), ui('approve', 392, 200, 40, {s: pop(1.85)}),
-        ui('saved', 0, -372, 30, {s: pop(2.75)}),
-        ...tick('t1', 1.25, 136, 22), ...tick('t2', 2.05, 508, 278), ...tick('t3', 2.9, 214, -308),
-        ...(t > .02 && t < 2.98 ? [ui('token', x, y, 130, {extra: 1, s: Math.min(1, part(t, 0, .12) * 1.001, part(3 - t, 0, .12)), deep: 8})] : []),
+        ui('enquiry', -215, 330, 40, {s: pop(0)}), ui('reply', 215, 115, 40, {s: pop(.85)}), ui('approve', -215, -100, 40, {s: pop(1.85)}), ui('saved', 215, -315, 40, {s: pop(2.75)}),
+        ...tick('t0', .2, -8, 404), ...tick('t1', 1.2, 422, 189), ...tick('t2', 2.2, -8, -26), ...tick('t3', 2.9, 422, -241),
+        ...(t > .02 && t < 2.98 ? [ui('token', x, y, 130, {extra: 1, s: Math.min(1, part(t - leg, 0, .14), part(leg + 1 - t, 0, .1)), deep: 8})] : []),
       ];
-    }, yaw: h => mix(8, -8, h), pitch: () => 3},
-    // 4: four tools snap on around his core
+    }, yaw: h => mix(12, -10, h), pitch: () => 3},
+    {panels: () => [skunkie('laptop')], floor: 1, yaw: h => mix(5, -5, h)},
+    // custom software: four tools snap on around the core
     {panels: h => {
       const snap = k => 1 - out(part(h, .08 + k * .09, .34 + k * .09));
       const tool = (id, k, sx, sy) => {
         const o = snap(k);
-        return ui(id, sx * (250 - (id === 'x') + o * 46), sy * (187 + o * 40), o * 120, {rz: sx * sy * o * 5, ry: -sx * o * 14});
+        return ui(id, sx * (228 + o * 60), sy * (173 + o * 48), o * 120, {rz: sx * sy * o * 5, ry: -sx * o * 14});
       };
-      const beat = Math.sin(Math.PI * part(h, .62, .9));
-      return [tool('quote', 0, -1, 1), tool('jobs', 1, 1, 1), tool('client', 2, -1, -1), tool('board', 3, 1, -1), limb('torso', 4, 0, 78, 1.1 + beat * .05)];
+      return [tool('quote', 0, -1, 1), tool('jobs', 1, 1, 1), tool('client', 2, -1, -1), tool('board', 3, 1, -1), ui('core', 0, 0, 78, {s: 1 + .1 * Math.sin(Math.PI * part(h, .6, .88)), shadow: 0})];
     }, yaw: h => mix(-10, 8, h), pitch: () => 4},
-    // 5: everything underneath: five layers close up and his boots land on them
+    {panels: () => [skunkie('toolbox')], floor: 1, yaw: h => mix(5, -5, h)},
+    // managed IT: five layers close up under the work that sits on them
     {panels: h => {
-      const shut = 1 - out(part(h, .08, .5)), list = [];
+      const shut = 1 - out(part(h, .08, .5)), list = [], box = {deep: 0, flat: 1, shadow: 0};
       let top = 0;
       for (let i = 0; i < 5; i++) {
-        const y = -392 + i * (SH + 7) + shut * i * 15, tone = i % 2 ? 'L' : 'D', shift = shut * (i % 2 ? 26 : -26), box = {deep: 0, flat: 1};
+        const y = -330 + i * (SH + 7) + shut * i * 15, tone = i % 2 ? 'L' : 'D', shift = shut * (i % 2 ? 26 : -26);
         list.push(
           pose('r' + i, 'ui', shift + SW / 2, y, 0, SD, SH, {pic: 'side' + tone, ry: 90, ...box}), pose('l' + i, 'ui', shift - SW / 2, y, 0, SD, SH, {pic: 'side' + tone, ry: -90, ...box}),
-          pose('top' + i, 'ui', shift, y + SH / 2, 0, SW, SD, {pic: 'top' + tone, rx: -90, ...box}), ui('s' + i, shift, y, SD / 2, {shadow: 0, ...box}));
+          pose('top' + i, 'ui', shift, y + SH / 2, 0, SW, SD, {pic: 'top' + tone, rx: -90, ...box}), ui('s' + i, shift, y, SD / 2, box));
         top = y + SH / 2;
       }
-      const lift = (1 - ease(part(h, .22, .6))) * 46;
-      const [, , , lh] = PARTS.legs;
-      return [...list, limb('legs', 0, top + lh * ART * 1.14 / 2 - 6 + lift, 10, 1.14, {contact: [0, top + 1, 20, 1 - lift / 70]})];
+      const lift = (1 - ease(part(h, .22, .6))) * 50, y = top + lift;
+      return [...list,
+        ui('screen', 0, y + 150, -70, {rx: -7, deep: 8, shadow: 0, contact: [0, top + 1, 34, 290, 150, 1 - lift / 75]}),
+        ui('keys', 0, y + 14, 30, {rx: -90, ...box}), ui('lip', 0, y + 7, 145, box)];
     }, yaw: h => mix(-14, 12, h), pitch: () => 14},
-    // 6: whole again
-    {panels: () => [pose('wave', 'wave', 0, 6, 0, 800 * ART, 1280 * ART, {pic: 'wave'})], floor: 1, yaw: h => mix(6, 0, h)},
+    {panels: () => [skunkie('clipboard')], floor: 1, yaw: h => mix(6, 0, h)},
   ];
-  // parts that travel in one piece instead of breaking up, by change
-  const KEEP = {1: ['head'], 2: ['head'], 3: ['torso']};
+  // which scene belongs to each section of the page. The scenes in between (Skunkie, with the right tool) play as the words change.
+  const STOPS = [0, 1, 3, 5, 7, 8];
 
   /* ---------- WebGL ---------- */
 
@@ -295,7 +292,7 @@
   };
   const LIGHT = 'const vec3 L = vec3(-.36, .48, .8); const float REST = .8;';  // REST: how lit a panel facing the reader is
 
-  // Panels and parts: a grid, so parts can bulge by their height map
+  // Panels and poses: a grid, so Skunkie can bulge by his height map
   const FLAT_VS = `layout(location=0) in vec2 at;
     uniform mat4 view; uniform mat3 turn; uniform vec3 c, r, u, n; uniform vec4 uv, huv; uniform float relief; uniform sampler2D heights;
     out vec2 st; out vec2 q; out float lit;
@@ -311,13 +308,13 @@
       lit = mix(1., max(0., dot(normalize(turn * m), L)) / max(.15, dot(still, L)), relief > 0. ? .55 : .35);
       gl_Position = view * vec4(c + r * at.x + u * at.y + n * d * relief, 1.);
     }`;
-  const FLAT_FS = `in vec2 st; in vec2 q; in float lit; uniform sampler2D tex; uniform float alpha; uniform vec4 solid; uniform vec3 soft; out vec4 o;
+  const FLAT_FS = `in vec2 st; in vec2 q; in float lit; uniform sampler2D tex; uniform float alpha; uniform vec4 solid; uniform vec3 soft; uniform vec4 aura; out vec4 o;
     void main() {
       if (soft.z > 0.) {  // a soft shadow: rounded box, blurred
         vec2 d = abs(q) * soft.xy - soft.xy + soft.z * 2.;
         float k = length(max(d, 0.)) + min(max(d.x, d.y), 0.) - soft.z;
         float s = 1. - smoothstep(-soft.z, soft.z, k);
-        o = vec4(0., 0., 0., s * alpha); return;
+        o = aura * s * s * alpha; return;
       }
       vec4 t = texture(tex, st);
       if (solid.a > 0.) t = vec4(solid.rgb * t.a, t.a); else t.rgb = min(t.rgb * lit, vec3(t.a));
@@ -330,18 +327,20 @@
     layout(location=6) in vec4 b0; layout(location=7) in vec4 b1; layout(location=8) in vec4 b2; layout(location=9) in vec4 b3;
     layout(location=10) in vec4 tint;
     uniform mat4 view; uniform mat3 turn; uniform float t;
-    out vec2 st; out vec3 nor; out vec3 col; out float busy; flat out float tex; flat out float front;
+    out vec2 st; out vec3 nor; out vec3 col; out float busy; out float glow; flat out float tex; flat out float front;
     const float PI = 3.14159265;
     vec3 spin(vec3 v, vec3 k, float a) { return v * cos(a) + cross(k, v) * sin(a) + k * dot(k, v) * (1. - cos(a)); }
     void main() {
       float ra = a1.w, rb = a2.w, rc = b1.w, delay = b2.w;
-      float s = clamp(t * 1.85 - delay * .85, 0., 1.);
+      // light climbs the old shape, then the chips move, then light leaves the new one
+      glow = smoothstep(0., .1, t - .1 * (a0.y / 900. + .5)) * (1. - smoothstep(.8, .9, t - .1 * (b0.y / 900. + .5)));
+      float s = clamp((t - .19) / .63 * 1.7 - delay * .7, 0., 1.);
       float e = s * s * s * (s * (s * 6. - 15.) + 10.);
       busy = sin(PI * e);
       vec3 c = mix(a0.xyz, b0.xyz, e);
       // fly out and toward the reader, and once around the middle of the stage
-      c.xy += normalize(c.xy + vec2(ra - .5, rb - .5) * 260.) * busy * (30. + 150. * rc);
-      c.z += busy * (rb - .35) * 420.;
+      c.xy += normalize(c.xy + vec2(ra - .5, rb - .5) * 260.) * busy * (20. + 110. * rc);
+      c.z += busy * (rb - .4) * 320.;
       float w = e * 2. * PI;
       c.xz = mat2(cos(w), sin(w), -sin(w), cos(w)) * c.xz;
       vec3 r = mix(a1.xyz, b1.xyz, e), u = mix(a2.xyz, b2.xyz, e), n = normalize(cross(r, u) + 1e-5);
@@ -360,19 +359,22 @@
       col = tint.rgb;
       gl_Position = view * vec4(c + p, 1.);
     }`;
-  const CHIP_FS = `in vec2 st; in vec3 nor; in vec3 col; in float busy; flat in float tex; flat in float front;
-    uniform sampler2D parts, ui, wave; out vec4 o;
+  const CHIP_FS = `in vec2 st; in vec3 nor; in vec3 col; in float busy; in float glow; flat in float tex; flat in float front;
+    uniform sampler2D skunkie, ui; out vec4 o;
     ${LIGHT}
     void main() {
       vec4 t = vec4(col, 1.);
-      vec4 a = texture(parts, st), b = texture(ui, st), c = texture(wave, st);
-      vec4 pic = tex < .5 ? a : tex < 1.5 ? b : c;
+      vec4 a = texture(skunkie, st), b = texture(ui, st);
+      vec4 pic = tex < .5 ? a : b;
       if (front > .5) t = pic; else if (busy < .02) discard;
       if (t.a < .08) discard;
       float d = .42 + .72 * max(0., dot(nor, L));
       float s = pow(max(0., dot(nor, normalize(L + vec3(0., 0., 1.)))), 24.) * .5;
       float k = smoothstep(0., .25, busy);
       t.rgb = mix(t.rgb, t.rgb * d + s * t.a, k);
+      // lit up, but with his features still just visible, like a hologram
+      float shine = mix(.12 + .8 * dot(t.rgb, vec3(.3, .5, .2)) / max(t.a, .1), clamp(abs(nor.z) * .75 + s, 0., 1.), k);
+      t.rgb = mix(t.rgb, mix(vec3(.05, .62, .9), vec3(.72, .94, 1.), shine) * t.a, glow);
       o = vec4(min(t.rgb, vec3(t.a)), t.a);
     }`;
 
@@ -389,7 +391,7 @@
     const sharp = gl.getExtension('EXT_texture_filter_anisotropic');
     if (sharp) gl.texParameterf(gl.TEXTURE_2D, sharp.TEXTURE_MAX_ANISOTROPY_EXT, 8);
   };
-  const UNIT = {parts: 0, ui: 1, wave: 2, heights: 3};
+  const UNIT = {skunkie: 0, ui: 1, heights: 2};
 
   const drawSheet = () => {
     const limit = Math.min(4096, gl.getParameter(gl.MAX_TEXTURE_SIZE));
@@ -410,11 +412,30 @@
     }
     return c;
   };
-  const sample = source => {  // a small copy to read: which chips are empty, and what colour is each one
-    const w = 256, h = Math.round(256 * source.height / source.width), c = document.createElement('canvas');
+  const sample = (source, w) => {  // a small copy to read: which chips are empty, and what colour is each one
+    const h = Math.round(w * source.height / source.width), c = document.createElement('canvas');
     c.width = w; c.height = h;
     const g = c.getContext('2d', {willReadFrequently: true}); g.drawImage(source, 0, 0, w, h);
     return {w, h, d: g.getImageData(0, 0, w, h).data};
+  };
+
+  const heightMap = ({w, h, d}) => {  // blur his outline a few times: high in the middle of him, falling to nothing at the edge
+    let a = new Float32Array(w * h).map((_, i) => d[i * 4 + 3] / 255);
+    const blur = (src, step, lines, jump, n) => {
+      const to = new Float32Array(src.length), R = 5;
+      for (let l = 0; l < lines; l++) for (let i = 0; i < n; i++) {
+        let sum = 0;
+        for (let k = -R; k <= R; k++) sum += src[l * jump + clamp(i + k, 0, n - 1) * step];
+        to[l * jump + i * step] = sum / (R * 2 + 1);
+      }
+      return to;
+    };
+    for (let n = 0; n < 3; n++) a = blur(blur(a, 1, h, w, w), w, w, 1, h);
+    const c = document.createElement('canvas'); c.width = w; c.height = h;
+    const g = c.getContext('2d'), out = g.createImageData(w, h);
+    a.forEach((v, i) => { const t = clamp((v - .45) * 1.9) * 255; out.data.set([t, t, t, 255], i * 4); });
+    g.putImageData(out, 0, 0);
+    return c;
   };
 
   const frame = p => {  // the panel's half-width and half-height directions, and its facing direction
@@ -428,7 +449,7 @@
   const cut = (list, size) => {
     const chips = [];
     for (const p of list) {
-      if (p.extra || p.loose || p.ghost) continue;
+      if (p.extra || p.loose) continue;
       const {r, u} = frame(p), uv = rectOf(p), pix = pixels[p.tex];
       const cols = Math.max(1, Math.round(p.w / size)), rows = Math.max(1, Math.round(p.h / size));
       for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) {
@@ -450,9 +471,9 @@
   let seed = 7;
   const random = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
   const flight = k => {  // everything the change from scene k to k + 1 needs
-    const size = small.matches ? 34 : 26, keep = KEEP[k] || [];
+    const size = small.matches ? 34 : 26;
     const order = l => l.map(c => [c, c.c[0] + c.c[1] * .5 + random() * 240]).sort((a, b) => a[1] - b[1]).map(v => v[0]);
-    const from = order(cut(SCENES[k].panels(1).filter(p => !keep.includes(p.id)), size)), to = order(cut(SCENES[k + 1].panels(0).filter(p => !keep.includes(p.id)), size));
+    const from = order(cut(SCENES[k].panels(1), size)), to = order(cut(SCENES[k + 1].panels(0), size));
     const n = Math.max(from.length, to.length), data = new Float32Array(n * 36);
     for (let i = 0; i < n; i++) {
       const a = from[Math.floor(i * from.length / n)], b = to[Math.floor(i * to.length / n)];
@@ -482,12 +503,12 @@
     for (const [n, r, u] of [[[0, 0, 1], [1, 0, 0], [0, 1, 0]], [[0, 0, -1], [-1, 0, 0], [0, 1, 0]], [[1, 0, 0], [0, 0, -1], [0, 1, 0]], [[-1, 0, 0], [0, 0, 1], [0, 1, 0]], [[0, 1, 0], [1, 0, 0], [0, 0, -1]], [[0, -1, 0], [1, 0, 0], [0, 0, 1]]])
       for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, -1], [1, 1], [-1, 1]]) cube.push(...n.map((v, k) => v + r[k] * a + u[k] * b), ...n);
     box = buffer(new Float32Array(cube));
-    const drawn = drawSheet();
-    texture(UNIT.parts, art.parts); texture(UNIT.ui, drawn); texture(UNIT.wave, art.wave); texture(UNIT.heights, art.heights);
-    pixels = {parts: sample(art.parts), ui: sample(drawn), wave: sample(art.wave)};
-    for (const [id, [x, y, w, h]] of Object.entries(PARTS)) rects['parts:' + id] = [x / SHEET[0], y / SHEET[1], w / SHEET[0], h / SHEET[1]];
-    rects['wave:wave'] = [0, 0, 1, 1];
-    for (let k = 1; k < SCENES.length - 1; k++) flights[k] = flight(k);  // 0 to 1 is the pull-apart: whole parts, no chips
+    const drawn = drawSheet(), poses = Object.keys(POSES), cast = document.createElement('canvas'), {width: w, height: h} = art.wave;
+    cast.width = w * poses.length; cast.height = h;
+    poses.forEach((id, i) => { cast.getContext('2d').drawImage(art[id], i * w, 0); rects['skunkie:' + id] = [i / poses.length, 0, 1 / poses.length, 1]; });
+    pixels = {skunkie: sample(cast, 800), ui: sample(drawn, 400)};
+    texture(UNIT.skunkie, cast); texture(UNIT.ui, drawn); texture(UNIT.heights, heightMap(pixels.skunkie));
+    for (let k = 0; k < SCENES.length - 1; k++) flights[k] = flight(k);
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
   };
 
@@ -534,8 +555,8 @@
     const quad = () => gl.drawArrays(gl.TRIANGLES, 0, GRID * GRID * 6);
     gl.uniform1f(U.relief, 0);
     if (p.contact) {
-      const [x, y, z, s] = p.contact;
-      shadow([x - 122, y, z], [150, 0, 0], [0, 0, -72], 30, s * .7 * fade); shadow([x + 150, y, z], [140, 0, 0], [0, 0, -72], 30, s * .7 * fade);
+      const [x, y, z, w, d, s] = p.contact;
+      shadow([x, y, z], [w, 0, 0], [0, 0, -d], 34, s * .7 * fade);
       gl.uniform1f(U.relief, 0);
     }
     if (p.shadow) {
@@ -565,13 +586,6 @@
     gl.uniform3f(U.soft, size(r), size(u), blur); gl.uniform1f(U.alpha, alpha * gloom); gl.drawArrays(gl.TRIANGLES, 0, GRID * GRID * 6);
     gl.uniform3f(U.soft, 0, 0, 0);
   };
-  const blendPose = (a, b, t) => {
-    const p = {...a};
-    for (const k of ['x', 'y', 'z', 'w', 'h', 'rz', 'relief']) p[k] = mix(a[k] || 0, b[k] || 0, t);
-    p.z += Math.sin(Math.PI * t) * 260;
-    return p;
-  };
-
   const pointer = {x: 0, y: 0, tx: 0, ty: 0};
   const draw = v => {
     const last = SCENES.length - 1, k = Math.min(last, Math.floor(v / 2)), hold = v - k * 2 <= 1 || k === last, h = clamp(v - k * 2), t = hold ? 0 : clamp(v - k * 2 - 1);
@@ -580,44 +594,25 @@
     gl.viewport(0, 0, canvas.width, canvas.height); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     const begin = () => {
       gl.useProgram(flat.p); gl.bindVertexArray(grid); gl.uniformMatrix4fv(flat.u.view, false, matrix); gl.uniformMatrix3fv(flat.u.turn, false, turn);
-      gl.uniform1i(flat.u.heights, UNIT.heights); gl.uniform3f(flat.u.soft, 0, 0, 0); gl.uniform4f(flat.u.solid, 0, 0, 0, 0);
+      gl.uniform1i(flat.u.heights, UNIT.heights); gl.uniform3f(flat.u.soft, 0, 0, 0); gl.uniform4f(flat.u.solid, 0, 0, 0, 0); gl.uniform4f(flat.u.aura, 0, 0, 0, 1);
     };
     begin(); gl.disable(gl.DEPTH_TEST);
     const ground = mix(A.floor || 0, B.floor || 0, e);
-    if (ground > .01) shadow([4, -434, 0], [290, 0, 0], [0, 34, -120], 50, ground * .8);
-    if (hold) { for (const p of A.panels(h)) if (!p.ghost) drawFlat(p); return k; }
-    if (k === 0) { for (const p of skunkie(t)) drawFlat(p); return t < .5 ? 0 : 1; }
-    // mid-change: loose things fade, chips fly, kept parts travel whole
-    const from = A.panels(1), to = B.panels(0), keep = KEEP[k] || [];
+    if (ground > .01) shadow([4, -434, 0], [310, 0, 0], [0, 52, -150], 78, ground * .85);
+    if (hold) { for (const p of A.panels(h)) drawFlat(p); return k; }
+    // mid-change: loose things fade, everything else is chips, with a soft light behind
+    const from = A.panels(1), to = B.panels(0);
     for (const p of from) if (p.extra || p.loose) drawFlat(p, 1 - part(t, 0, .18));
     for (const p of to) if (p.extra || p.loose) drawFlat(p, part(t, .82, 1));
-    gl.enable(gl.DEPTH_TEST); gl.depthMask(true);
+    gl.uniform4f(flat.u.aura, .05, .6, .9, gloom > .6 ? 0 : 1);  // adds light on the dark theme, tints on the light one
+    shadow([0, 0, -300], [640, 0, 0], [0, 640, 0], 300, .3 * Math.sin(Math.PI * t) / gloom);
+    gl.uniform4f(flat.u.aura, 0, 0, 0, 1);
+    gl.enable(gl.DEPTH_TEST);
     gl.useProgram(chip.p); gl.uniformMatrix4fv(chip.u.view, false, matrix); gl.uniformMatrix3fv(chip.u.turn, false, turn); gl.uniform1f(chip.u.t, t);
-    for (const n of ['parts', 'ui', 'wave']) gl.uniform1i(chip.u[n], UNIT[n]);
+    for (const n of ['skunkie', 'ui']) gl.uniform1i(chip.u[n], UNIT[n]);
     gl.bindVertexArray(flights[k].vao); gl.drawArraysInstanced(gl.TRIANGLES, 0, 36, flights[k].n);
-    if (keep.length) {
-      begin(); gl.depthMask(false);
-      for (const id of keep) drawFlat(blendPose(from.find(p => p.id === id), to.find(p => p.id === id), ease(part(t, .08, .92))));
-      gl.depthMask(true);
-    }
     gl.disable(gl.DEPTH_TEST);
     return t < .5 ? k : k + 1;
-  };
-
-  // Name tags with a line to the part they belong to
-  const placeTags = v => {
-    for (const tag of tags) {
-      const at = Number(tag.dataset.scene) * 2, show = at === 2 ? part(v, 1.75, 2) * (1 - part(v, 2.95, 3.15)) : part(v, at - .12, at + .05);
-      tag.style.visibility = show > .05 ? 'visible' : 'hidden';
-      if (show <= .05) continue;
-      const phone = small.matches, [ax, ay, az] = tag.dataset.at.split(',').map(Number), [lx, ly] = (phone && tag.dataset.small || tag.dataset.to).split(',').map(Number);
-      const a = project([ax, ay, az]), b = [clamp(view.cx + lx * view.k, 8, view.w - tag.offsetWidth - 8), view.cy - ly * view.k], dx = a[0] - b[0], dy = a[1] - b[1];
-      tag.style.opacity = show;
-      tag.style.transform = `translate(${b[0].toFixed(1)}px,${b[1].toFixed(1)}px)`;
-      const line = tag.firstElementChild, start = lx > 0 ? -10 : tag.offsetWidth + 10;
-      line.style.width = (Math.hypot(dx - start, dy) * show).toFixed(1) + 'px';
-      line.style.transform = `translateX(${start}px) rotate(${Math.atan2(dy, dx - start).toFixed(4)}rad)`;
-    }
   };
 
   /* ---------- Scroll ---------- */
@@ -625,16 +620,16 @@
   let marks = [], story = 0, goal = 0, moved = 0, last = 0, running = false, ready = false, current = -1;
   const measure = () => {
     const tall = innerHeight, tops = steps.map(s => s.getBoundingClientRect().top + scrollY);
-    // a section's words stop at this line; they leave again when the next section is a word-height away
-    const line = parseFloat(getComputedStyle(steps[1].firstElementChild).top), room = tall - line;
-    marks = [];  // [scroll position, story position]
-    tops.forEach((top, i) => {
-      const first = i === 0, end = i === tops.length - 1;
-      marks.push([first ? 0 : top - line - room * .08, i * 2]);
-      if (!end) marks.push([first ? tall * .03 : tops[i + 1] - line - room * .95, i * 2 + 1]);
-    });
+    // A section's words stop at this line. Between two sections, Skunkie comes back for a moment while the words change.
+    const line = parseFloat(getComputedStyle(steps[1].firstElementChild).top), span = tall * .92;
+    marks = [[0, 0]];  // [scroll position, story position]
+    for (let i = 1; i < tops.length; i++) {
+      const to = tops[i] - line, a = STOPS[i - 1] * 2 + 1, b = STOPS[i] * 2;
+      if (b - a === 1) marks.push([Math.max(4, to - span * .78), a], [to - span * .12, b]);
+      else marks.push([to - span * 1.14, a], [to - span * .74, a + 1], [to - span * .52, a + 2], [to - span * .1, b]);
+    }
     const bottom = document.documentElement.scrollHeight - tall;
-    marks.push([Math.max(marks.at(-1)[0] + 1, Math.min(bottom, marks.at(-1)[0] + tall * .5)), tops.length * 2 - 1]);
+    marks.push([Math.max(marks.at(-1)[0] + 1, Math.min(bottom, marks.at(-1)[0] + tall * .5)), STOPS.at(-1) * 2 + 1]);
   };
   const where = y => {
     for (let i = 1; i < marks.length; i++) if (y < marks[i][0]) return mix(marks[i - 1][1], marks[i][1], clamp((y - marks[i - 1][0]) / Math.max(1, marks[i][0] - marks[i - 1][0])));
@@ -644,6 +639,7 @@
     if (k === current) return;
     current = k;
     page.dataset.scene = k;
+    k = STOPS.findLast(s => s <= k);  // Skunkie in between counts as the section before
     trail.forEach(a => {
       const s = Number(a.dataset.step);
       a.classList.toggle('is-on', s === k); a.classList.toggle('is-done', s < k);
@@ -654,12 +650,12 @@
     const dt = clamp((now - last) / 1000, .001, .05); last = now;
     let target = goal, pace = 9;
     const within = goal % 2 - 1, change = Math.floor(goal / 2);
-    if (within > 0 && change > 0 && now - moved > 160) { target = change * 2 + (within < .42 ? 1 : 2); pace = 4.2; }  // stopped mid-change: finish it
-    const step = (target - story) * (1 - Math.exp(-dt * pace)), most = dt * 4.5;
+    if (within > 0 && now - moved > 160) { target = change * 2 + (within < .42 ? 1 : 2); pace = 4.2; }  // stopped mid-change: finish it
+    const step = (target - story) * (1 - Math.exp(-dt * pace)), most = dt * Math.max(2.4, Math.abs(target - story) * 1.5);
     story += clamp(step, -most, most);
     if (Math.abs(target - story) < .0008) story = target;
     pointer.x += (pointer.tx - pointer.x) * (1 - Math.exp(-dt * 5)); pointer.y += (pointer.ty - pointer.y) * (1 - Math.exp(-dt * 5));
-    mark(draw(story)); placeTags(story);
+    mark(draw(story));
     const still = story === target && Math.abs(pointer.tx - pointer.x) + Math.abs(pointer.ty - pointer.y) < .002;
     if (!still || now - moved < 220) requestAnimationFrame(tick); else running = false;
   };
@@ -667,7 +663,6 @@
   const onScroll = () => {
     goal = where(scrollY); moved = performance.now();
     const b = steps[0].parentElement.getBoundingClientRect();
-    page.style.setProperty('--xp-p', clamp((goal - 2) / (steps.length * 2 - 4)).toFixed(3));
     page.classList.toggle('has-trail', goal > 1.6 && b.bottom > innerHeight * .9);
     steps.forEach((s, i) => { s.firstElementChild.style.opacity = small.matches && i && i < steps.length - 1 ? clamp((s.getBoundingClientRect().bottom - innerHeight * .78) / (innerHeight * .16)) : ''; });
     wake();
@@ -677,8 +672,8 @@
   const load = (key, src) => new Promise((yes, no) => { const i = new Image(); i.onload = () => { art[key] = i; yes(); }; i.onerror = no; i.src = src; });
   const giveUp = () => page.classList.remove('is-live', 'is-ready');
   const open = () => { setup(); ready = true; resize(); onTheme(); onScroll(); story = goal; page.classList.add('is-ready'); };
-  const {parts, heights, wave} = canvas.dataset;
-  Promise.all([load('parts', parts), load('heights', heights), load('wave', wave), ...['600', '450'].map(w => document.fonts.load(w + ' 30px Geist'))]).then(() => {
+  const size = small.matches || innerWidth * devicePixelRatio < 1100 ? '' : '@2x';
+  Promise.all([...Object.keys(POSES).map(id => load(id, `assets/skunkie/skunkie-${id}${size}.webp`)), ...['600', '450'].map(w => document.fonts.load(w + ' 30px Geist'))]).then(() => {
     open();
     addEventListener('scroll', onScroll, {passive: true});
     new ResizeObserver(() => { resize(); onScroll(); }).observe(stage);
