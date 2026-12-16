@@ -232,7 +232,7 @@ const start = image => {
   addEventListener('pointermove', e => {
     const box = hit.getBoundingClientRect();
     const dx = (e.clientX - (box.left + box.width / 2)) / innerWidth;
-    look = Math.max(-1, Math.min(1, dx * 3)) * 45 * VIEWS_PER_DEGREE;  // up to 45 degrees either way
+    look = Math.round(Math.max(-1, Math.min(1, dx * 3)) * 45 * VIEWS_PER_DEGREE);  // up to 45 degrees either way, always resting on a whole view (between two he shows double)
   }, {passive: true});
   let drag = null;
   hit.addEventListener('pointerdown', e => { drag = {x: e.clientX, moved: false}; hit.setPointerCapture?.(e.pointerId); });
