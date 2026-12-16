@@ -5,7 +5,7 @@
 .xp-stage{display:none}
 .xp-step{padding:56px max(6%,calc((100% - 1128px)/2))}
 .xp-words{max-width:640px}
-.xp-words h1{margin:0 0 18px;font-size:clamp(42px,5.4vw,84px);line-height:1;letter-spacing:-.05em;font-weight:550}
+.xp-words h1{margin:0 0 18px;text-wrap:balance;font-size:clamp(42px,5.4vw,84px);line-height:1;letter-spacing:-.05em;font-weight:550}
 .xp-words h2{margin:0 0 16px;font-size:clamp(34px,3.9vw,58px);line-height:1.04;letter-spacing:-.045em;font-weight:550;text-wrap:balance}
 .xp-words p{margin:0;font-size:18px;line-height:1.6;color:var(--site-muted);text-wrap:pretty}
 .xp-words .eyebrow{margin:0 0 14px;font:500 15px/1.4 Geist,sans-serif;letter-spacing:0;text-transform:none;text-wrap:balance;color:var(--brand-blue)}

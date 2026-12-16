@@ -29,10 +29,10 @@ Skunkie, the mascot, is drawn with WebGL from the original rendered artwork. `as
 
 ## Explore Skunkworks (`explore.html`)
 
-As the page scrolls, Skunkie lights up and transforms into each service: a website, an automation, custom software and managed IT. Between services he comes back holding the right tool, and at the end he gives a thumbs up. He is always shown whole: no loose head, arms or legs (Luca, 17 December 2026).
+As the page scrolls, Skunkie lights up and transforms into each service: a website, an automation, custom software and managed IT. Between services he comes back holding the right tool, and at the end he holds the check-up list. He is always shown whole: no loose head, arms or legs (Luca, 17 December 2026).
 
 - `explore.js` draws the stage in plain WebGL 2 with no libraries and no build step. `SCENES` holds what each scene shows and where; `STOPS` says which scene belongs to which section; `DRAW` holds the small interface pictures, words included.
-- He uses the pose drawings in `assets/skunkie/` listed in `POSES`.
+- He uses the pose drawings in `assets/skunkie/` listed in `POSES`. Each has a scale that keeps his head the same size, so he looks the same height throughout. `thumbs`, `point` and `shrug` are drawn with longer legs; avoid them here.
 - The page scrolls normally. If a visitor stops halfway through a change, the change finishes by itself; the page is never scrolled for them.
 - With reduced motion, no script or no WebGL 2, each section shows a picture instead (`assets/explore/still-0.webp` to `still-5.webp`). They are captures of the scenes, so retake them if a scene changes.
 

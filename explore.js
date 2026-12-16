@@ -32,7 +32,8 @@
   /* ---------- The pictures ---------- */
 
   // His poses, side by side in one sheet. Each drawing is 800 x 1280 (phones load the half-size files).
-  const POSES = ['wave', 'gears', 'laptop', 'toolbox', 'thumbs'];
+  // The number makes his head the same size in every pose, so he never seems to grow or shrink.
+  const POSES = {wave: 1, gears: 1.2, laptop: 1.14, toolbox: 1.09, clipboard: 1.09};
   const ART = .72;  // stage units per pixel of the drawing. The stage is about 1080 x 980 units.
   const WHITE = '#eceef0', INK = '#17181b', DARK = '#1d1f23', BLUE = '#14b4f0', DEEP = '#08749e';
 
@@ -207,7 +208,7 @@
     const [w, h] = DRAW[id], s = more.s || 1;
     return pose(id, 'ui', x, y, z, w * s, h * s, {pic: id, deep: 12, shadow: .5, ...more});
   };
-  const skunkie = (name, s = 1) => pose(name, 'skunkie', 0, -437 + 616 * ART * s, 0, 800 * ART * s, 1280 * ART * s, {pic: name, relief: 60 * s});
+  const skunkie = (name, s = POSES[name]) => pose(name, 'skunkie', 0, -437 + 616 * ART * s, 0, 800 * ART * s, 1280 * ART * s, {pic: name, relief: 60 * s});
   const along = ([a, b, c, d], t) => [0, 1].map(i => {
     const u = 1 - t;
     return u * u * u * a[i] + 3 * u * u * t * b[i] + 3 * u * t * t * c[i] + t * t * t * d[i];
@@ -243,7 +244,7 @@
         ...(t > .02 && t < 2.98 ? [ui('token', x, y, 130, {extra: 1, s: Math.min(1, part(t - leg, 0, .14), part(leg + 1 - t, 0, .1)), deep: 8})] : []),
       ];
     }, yaw: h => mix(12, -10, h), pitch: () => 3},
-    {panels: () => [skunkie('laptop', .95)], floor: 1, yaw: h => mix(5, -5, h)},
+    {panels: () => [skunkie('laptop')], floor: 1, yaw: h => mix(5, -5, h)},
     // custom software: four tools snap on around the core
     {panels: h => {
       const snap = k => 1 - out(part(h, .08 + k * .09, .34 + k * .09));
@@ -253,7 +254,7 @@
       };
       return [tool('quote', 0, -1, 1), tool('jobs', 1, 1, 1), tool('client', 2, -1, -1), tool('board', 3, 1, -1), ui('core', 0, 0, 78, {s: 1 + .1 * Math.sin(Math.PI * part(h, .6, .88)), shadow: 0})];
     }, yaw: h => mix(-10, 8, h), pitch: () => 4},
-    {panels: () => [skunkie('toolbox', .95)], floor: 1, yaw: h => mix(5, -5, h)},
+    {panels: () => [skunkie('toolbox')], floor: 1, yaw: h => mix(5, -5, h)},
     // managed IT: five layers close up under the work that sits on them
     {panels: h => {
       const shut = 1 - out(part(h, .08, .5)), list = [], box = {deep: 0, flat: 1, shadow: 0};
@@ -270,7 +271,7 @@
         ui('screen', 0, y + 150, -70, {rx: -7, deep: 8, shadow: 0, contact: [0, top + 1, 34, 290, 150, 1 - lift / 75]}),
         ui('keys', 0, y + 14, 30, {rx: -90, ...box}), ui('lip', 0, y + 7, 145, box)];
     }, yaw: h => mix(-14, 12, h), pitch: () => 14},
-    {panels: () => [skunkie('thumbs')], floor: 1, yaw: h => mix(6, 0, h)},
+    {panels: () => [skunkie('clipboard')], floor: 1, yaw: h => mix(6, 0, h)},
   ];
   // which scene belongs to each section of the page. The scenes in between (Skunkie, with the right tool) play as the words change.
   const STOPS = [0, 1, 3, 5, 7, 8];
@@ -502,9 +503,9 @@
     for (const [n, r, u] of [[[0, 0, 1], [1, 0, 0], [0, 1, 0]], [[0, 0, -1], [-1, 0, 0], [0, 1, 0]], [[1, 0, 0], [0, 0, -1], [0, 1, 0]], [[-1, 0, 0], [0, 0, 1], [0, 1, 0]], [[0, 1, 0], [1, 0, 0], [0, 0, -1]], [[0, -1, 0], [1, 0, 0], [0, 0, 1]]])
       for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, -1], [1, 1], [-1, 1]]) cube.push(...n.map((v, k) => v + r[k] * a + u[k] * b), ...n);
     box = buffer(new Float32Array(cube));
-    const drawn = drawSheet(), cast = document.createElement('canvas'), {width: w, height: h} = art.wave;
-    cast.width = w * POSES.length; cast.height = h;
-    POSES.forEach((id, i) => { cast.getContext('2d').drawImage(art[id], i * w, 0); rects['skunkie:' + id] = [i / POSES.length, 0, 1 / POSES.length, 1]; });
+    const drawn = drawSheet(), poses = Object.keys(POSES), cast = document.createElement('canvas'), {width: w, height: h} = art.wave;
+    cast.width = w * poses.length; cast.height = h;
+    poses.forEach((id, i) => { cast.getContext('2d').drawImage(art[id], i * w, 0); rects['skunkie:' + id] = [i / poses.length, 0, 1 / poses.length, 1]; });
     pixels = {skunkie: sample(cast, 800), ui: sample(drawn, 400)};
     texture(UNIT.skunkie, cast); texture(UNIT.ui, drawn); texture(UNIT.heights, heightMap(pixels.skunkie));
     for (let k = 0; k < SCENES.length - 1; k++) flights[k] = flight(k);
@@ -672,7 +673,7 @@
   const giveUp = () => page.classList.remove('is-live', 'is-ready');
   const open = () => { setup(); ready = true; resize(); onTheme(); onScroll(); story = goal; page.classList.add('is-ready'); };
   const size = small.matches || innerWidth * devicePixelRatio < 1100 ? '' : '@2x';
-  Promise.all([...POSES.map(id => load(id, `assets/skunkie/skunkie-${id}${size}.webp`)), ...['600', '450'].map(w => document.fonts.load(w + ' 30px Geist'))]).then(() => {
+  Promise.all([...Object.keys(POSES).map(id => load(id, `assets/skunkie/skunkie-${id}${size}.webp`)), ...['600', '450'].map(w => document.fonts.load(w + ' 30px Geist'))]).then(() => {
     open();
     addEventListener('scroll', onScroll, {passive: true});
     new ResizeObserver(() => { resize(); onScroll(); }).observe(stage);
