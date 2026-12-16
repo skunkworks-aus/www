@@ -29,7 +29,7 @@ const CHOICE = {
   CallOutcome: ['No answer or voicemail', 'Not interested', 'Call back later', 'Check-up booked', 'Quote requested', 'Won'],
   RecordingConsent: 'Yes, I told the customer the call was recorded'
 };
-const PRICES_ARE_PLACEHOLDERS = true; // Set to false once Luca has set real prices in the Products list.
+const PRICES_ARE_PLACEHOLDERS = true; // Set to false once real prices are set in the Products list.
 const ZONE = 'Australia/Melbourne';
 
 const session = requireSession(['sales', 'admin']);
@@ -417,7 +417,7 @@ async function quotesView() {
     return card;
   })) : el('p', { class: 'note' }, 'None.')];
   const mine = quotes.filter(createdByMe);
-  return [el('h2', {}, isOwner ? 'Quotes' : 'My quotes'), draftLabel() ? el('p', { class: 'note' }, 'Prices are placeholders until Luca sets them, so every quote is a DRAFT.') : null,
+  return [el('h2', {}, isOwner ? 'Quotes' : 'My quotes'), draftLabel() ? el('p', { class: 'note' }, 'Prices are placeholders until real prices are set, so every quote is a DRAFT.') : null,
     ...(isOwner ? group('Awaiting Raydo', quotes.filter(q => q.fields.Status === 'Awaiting Raydo')) : []),
     ...group(isOwner ? 'Quotes I made' : 'My quotes', mine)];
 }
