@@ -68,3 +68,25 @@
 }
 @media(max-width:480px){.landing-actions{flex-direction:column;align-items:flex-start}.landing-actions .button{min-width:170px}}
 @media(max-width:800px){.minimal-home .landing-services,.minimal-home .landing-local,.minimal-home .landing-footer{padding-right:max(6%,58px)}}
+
+/* Services as a short list: icon, name, one line. The check-up sits across the bottom. (Other pages keep the larger cards.) */
+.minimal-home .offer-grid{gap:0 32px;margin-top:20px}
+.minimal-home .offer-card{display:grid;grid-template-columns:40px minmax(0,1fr) auto;column-gap:16px;row-gap:3px;align-items:center;padding:18px 0;border:0;border-top:1px solid var(--site-line);border-radius:0;background:none}
+.minimal-home .offer-card:hover{border-color:var(--site-line);box-shadow:none;transform:none}
+.minimal-home .offer-card:hover h3{text-decoration:underline;text-underline-offset:4px}
+.minimal-home .offer-card .offer-icon{grid-row:1/3;align-self:start;width:40px;height:40px}
+.minimal-home .offer-card h3{align-self:end;margin:0;font-size:17px}
+.minimal-home .offer-card p{grid-column:2;align-self:start;line-height:1.45}
+.minimal-home .offer-card:not(.offer-checkup){grid-template-rows:auto 1fr}
+.minimal-home .offer-card:not(.offer-checkup) .offer-more{display:none}
+.minimal-home .offer-checkup{grid-column:1/-1;margin-top:10px;padding:18px 22px;border:1px solid var(--site-line);border-radius:14px;background:var(--site-hover)}
+.minimal-home .offer-checkup:hover{border-color:var(--brand-blue)}
+.minimal-home .offer-checkup img{grid-row:1/3;width:40px;height:40px}
+.minimal-home .offer-checkup .offer-more{grid-column:3;grid-row:1/3;margin:0;padding:0 0 0 20px;font-size:14px}
+@media(max-width:600px){
+ .minimal-home .offer-grid{margin-top:14px}
+ .minimal-home .offer-card{padding:13px 0;column-gap:14px}
+ .minimal-home .offer-checkup{margin-top:8px;padding:16px}
+ .minimal-home .offer-checkup p{display:none}
+ .minimal-home .offer-checkup .offer-more{grid-column:2;grid-row:2;padding:0}
+}
