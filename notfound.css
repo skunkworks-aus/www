@@ -1,0 +1,7 @@
+/* Branded 404 page (404.html): message on the left, Skunkie on the right. */
+.notfound{display:grid;grid-template-columns:minmax(0,1fr) minmax(160px,300px);align-items:center;gap:24px 48px;min-height:60vh}
+.notfound-skunkie{position:relative;justify-self:center;width:100%;max-width:300px}
+.notfound-skunkie::before{content:'';position:absolute;z-index:-1;left:50%;top:46%;width:120%;aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%;background:radial-gradient(circle,rgba(70,190,255,.16) 0 38%,transparent 70%)}
+:root[data-theme=light] .notfound-skunkie::before{background:radial-gradient(circle,rgba(23,120,200,.08) 0 38%,transparent 70%)}
+.notfound-skunkie img{display:block;width:100%;height:auto}
+@media(max-width:700px){.notfound{grid-template-columns:1fr;min-height:0}.notfound-skunkie{order:-1;max-width:170px}}
