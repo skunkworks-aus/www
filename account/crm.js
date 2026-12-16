@@ -61,14 +61,15 @@ async function graph(path, { method = 'GET', body, headers = {}, raw } = {}) {
   throw new CrmError('SharePoint is busy. Please try again in a minute.');
 }
 const sitePath = `/sites/${SITE}`;
-const isTest = item => /^TEST\b/i.test(item.fields?.Title || '');
+const isTest = item => /^test\b/i.test(item.fields?.Title || '');
 
 async function listItems(key, { fresh = false } = {}) {
   if (!fresh && cache[key]) return cache[key];
   let next = `${sitePath}/lists/${LIST[key]}/items?expand=fields&$top=500`;
   const items = [];
   while (next) { const page = await graph(next); items.push(...page.value); next = page['@odata.nextLink']; }
-  return (cache[key] = items.filter(item => !isTest(item)));
+  // Test records (names starting with "test") are shown, marked TEST, so the CRM can be tried out safely.
+  return (cache[key] = items);
 }
 const forget = (...keys) => keys.forEach(key => delete cache[key]);
 const createItem = (key, fields) => graph(`${sitePath}/lists/${LIST[key]}/items`, { method: 'POST', body: { fields } });
@@ -148,7 +149,7 @@ function companyTable(companies, empty) {
       const due = dayOf(c.fields.NextStepDue);
       const late = due && due < today() && !['Won', 'Lost'].includes(c.fields.Stage);
       return el('tr', {},
-        el('td', {}, el('a', { href: companyHref(c.id) }, c.fields.Title)),
+        el('td', {}, el('a', { href: companyHref(c.id) }, c.fields.Title), isTest(c) ? [' ', el('span', { class: 'crm-badge' }, 'TEST')] : null),
         el('td', {}, c.fields.Stage || 'New'), el('td', {}, c.fields.NextStep || ''),
         el('td', { class: late ? 'crm-late' : null }, showDate(c.fields.NextStepDue), late ? ' (late)' : ''),
         el('td', {}, [c.fields.Town, c.fields.State].filter(Boolean).join(', ')), el('td', {}, ownerOf(c)));
