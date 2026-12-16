@@ -40,8 +40,23 @@ As the page scrolls, Skunkie comes apart along his joints and his pieces rebuild
 
 - The person icon in the header is the **Sign in** button (`data-account-link`). `header.js` switches it to the dashboard and shows the person's initial when a session is saved in this browser.
 - `account/index.html` signs people in with Microsoft (authorisation code with PKCE, no library, no secret) or an emailed 6-digit code. Sessions come from the sign-in service in `skunkworks-aus/forms-api` (`/api/portal`, see its SETUP.md section 7). Release that first.
-- `account/dashboard.html` shows tabs by level: customer (account, get help, quotes and invoices, services, store orders), staff (Tools), sales (Tools, CRM) and admin (everything plus Users and levels).
-- `account/crm.html` is the sales CRM. It reads and writes the SharePoint Sales Hub through Microsoft Graph as the signed-in person, so SharePoint's "edit only your own items" rule still applies. List ids and choice values are at the top of `account/crm.js`; they must match SharePoint exactly. Set `PRICES_ARE_PLACEHOLDERS` to false once real prices are in the Products list. Businesses whose names start with "test" are shown with a TEST badge.
+- `account/dashboard.html` is the customer's account: my account, get help, quotes and invoices, services, store orders. Staff, sales and admin who land there are sent to the staff workspace (below). Admins can still open the customer tabs from its menu.
+- `account/crm.html` is the sales CRM. It reads and writes the SharePoint Sales Hub through Microsoft Graph as the signed-in person, so SharePoint's "edit only your own items" rule still applies. List ids and choice values are at the top of `account/crm-data.js`; they must match SharePoint exactly. Set `PRICES_ARE_PLACEHOLDERS` there to false once real prices are in the Products list. Businesses whose names start with "test" are shown with a TEST badge.
 - Microsoft sign-in stays off until `clientId` in `account/portal.js` holds the app registration's Application (client) ID.
 - The account pages are `noindex` and allow connections to Microsoft sign-in, Graph and the SharePoint site in their security policy; no other page does.
 - Store orders link to the Shopify store's own sign-in. One shared login with the store needs Shopify Plus.
+
+### Staff workspace (`account/staff.html` and `account/crm.html`)
+
+| Side | Files |
+| --- | --- |
+| Customer | `dashboard.html`, `dashboard.js`, `account.css` |
+| Staff | `staff.html`, `staff.js`, `staff-shell.js` (menu and shared pieces), `crm.html`, `crm.js`, `crm-data.js` (SharePoint), `staff.css`, `pass-stripe.svg` |
+| Both | `index.html`, `signin.js`, `portal.js`. Agree on changes to these first. |
+
+- Pages by level: staff see Home, My profile and Tools. Sales also see leads, follow-ups, quotes, calls, training and resources. Admins also see People (levels, switching accounts on and off). The sign-in service and SharePoint enforce the levels; hiding a menu item is not the protection.
+- Job title, phone, location and photo on My profile are read from the person's Microsoft 365 account with the `User.Read` permission, and kept for that browser tab only.
+- The check-up link uses the part of the person's email before the @ as its partner code.
+- The staff pages have their own frame instead of the website header and footer, because someone at work needs the staff menu, not the services menu.
+
+Design direction: lead with what needs doing next. Colours are the website's own variables, so both themes follow the site: black, off-white and greys, with the blue for where you are and how far along a lead is. Red, amber and green only mean late, today and done, and always come with words. Geist throughout. Controls have an 8px radius, panels 12px, no shadows. The one decorated thing is the staff pass, black with a skunk's white stripe. Skunkie appears on Home only and stays off the sales pages.

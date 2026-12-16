@@ -24,7 +24,18 @@ function problem(error) {
   return el('p', { class: 'form-error', role: 'alert' }, error.message);
 }
 
+// Staff, sales and admin work in staff.html. Admins can still open the customer tabs from its menu.
+const STAFF_PAGES = { overview: 'staff.html', tools: 'staff.html#tools', crm: 'crm.html', users: 'staff.html#people' };
+function toStaffSide() {
+  if (user.level === 'customer') return false;
+  const wanted = TABS.find(tab => tab.id === location.hash.slice(1) && tab.levels.includes(user.level))?.id || 'overview';
+  if (!STAFF_PAGES[wanted]) return false;
+  location.replace(STAFF_PAGES[wanted]);
+  return true;
+}
+
 function draw() {
+  if (toStaffSide()) return;
   heading.textContent = user.name ? `Hi ${user.name.split(' ')[0]}.` : 'Your account.';
   document.querySelector('#portal-level').textContent = `${LEVEL_NAMES[user.level]} account`;
   const visible = TABS.filter(tab => tab.levels.includes(user.level));

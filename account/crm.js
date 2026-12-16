@@ -1,108 +1,14 @@
-// Sales CRM: a second screen on the SharePoint Sales Hub. SharePoint is the only place the data lives.
-// Every call goes to Microsoft Graph as the signed-in person, so SharePoint's own rules apply:
-// reps see every company but can only change records they created. Rules from the Sales Hub brief
-// that SharePoint does not enforce (quote approval, training sign-off, lead unlock) are kept here.
-import { getGraphToken, microsoftUser, requireSession, startMicrosoft, el, safeUrl } from './portal.js';
-
-const SITE = 'skunkworksaua.sharepoint.com,cdee9bfa-683f-4a99-a53d-f3d9322b4268,891b6a19-f623-45e0-9668-b394cb9ffd95';
-const SITE_URL = 'https://skunkworksaua.sharepoint.com/sites/SalesHub';
-const LIST = {
-  companies: '0506ba3b-abbc-4f35-87b9-406ca6274a43',
-  contacts: '1b2e333e-65a7-4822-9fb1-3ac4d249a461',
-  activities: 'b01627b7-08f1-4402-8af0-a1b41dbd2d12',
-  quotes: 'aaf573dc-a42a-42bb-b2ff-66653f4e7f38',
-  products: '4bf247ad-1299-4b97-828c-4efa63f25d9f',
-  training: '6e080ae3-40e3-4e1a-a1b0-0727ec171c2d',
-  calls: '9448b590-d925-4de7-a574-1207df72a41c'
-};
-// Choice values must match SharePoint exactly. Never change them here without changing SharePoint and the training notes.
-const CHOICE = {
-  Industry: ['Trades', 'Retail', 'Hospitality', 'Health', 'Professional services', 'Other'],
-  State: ['VIC', 'NSW', 'QLD', 'SA', 'WA', 'TAS', 'NT', 'ACT'],
-  Source: ['Company lead', "Rep's network", 'Website', 'Referral', 'Event'],
-  Stage: ['New', 'Contacted', 'Check-up booked', 'Check-up done', 'Quote sent', 'Won', 'Lost'],
-  ContactPermission: ['Existing relationship', 'Asked and agreed', 'Public business contact', 'Do not contact'],
-  ActivityType: ['Call', 'Email', 'Meeting', 'Check-up'],
-  Offer: ['Get Online', 'Business Essentials', 'Secure Business', 'Time Saver', 'Skills', 'Microsoft licences'],
-  QuoteStatus: ['Draft', 'Awaiting Raydo', 'Approved', 'Sent', 'Accepted', 'Lost'],
-  CallType: ['Cold call', 'Follow-up', 'Check-up', 'Quote or close', 'Customer support'],
-  CallOutcome: ['No answer or voicemail', 'Not interested', 'Call back later', 'Check-up booked', 'Quote requested', 'Won'],
-  RecordingConsent: 'Yes, I told the customer the call was recorded'
-};
-const PRICES_ARE_PLACEHOLDERS = true; // Set to false once real prices are set in the Products list.
-const ZONE = 'Australia/Melbourne';
+// Sales CRM: a second screen on the SharePoint Sales Hub, inside the staff workspace. Data comes from crm-data.js.
+// Rules from the Sales Hub brief that SharePoint does not enforce (quote approval, training sign-off, lead unlock) are kept here.
+import { requireSession, el, safeUrl } from './portal.js';
+import { dueLabel, emptyState, loading, microsoftPrompt, mountShell, loadProfile, pageHead, problemNotice, say, setActive, setCount, show } from './staff-shell.js';
+import { CHOICE, CrmError, LIST, OPEN_STAGES, PRICES_ARE_PLACEHOLDERS, SITE_URL, TRAINING_MODULES, byDue, cache, companyHref, createItem, createdByMe, dayOf, daysUntil, findMe, forget, graph, isDue, isMyTraining, isOpen, isOwner, isTest, listItems, me, money, normalise, ownerOf, ownsLead, personName, showDate, signedModules, sitePath, siteUsers, toSharePointDate, today, updateItem } from './crm-data.js';
 
 const session = requireSession(['sales', 'admin']);
-const isOwner = session?.user.level === 'admin';
-const app = document.querySelector('#crm-app');
-const nav = document.querySelector('#crm-nav');
-const me = { email: (microsoftUser() || session?.user.email || '').toLowerCase(), siteId: null };
-const cache = {};
 
-// ---------- Microsoft Graph ----------
-class CrmError extends Error {}
-async function graph(path, { method = 'GET', body, headers = {}, raw } = {}) {
-  const token = await getGraphToken();
-  const url = path.startsWith('https://') ? path : `https://graph.microsoft.com/v1.0${path}`;
-  for (let attempt = 0; attempt < 2; attempt++) {
-    const response = await fetch(url, {
-      method, body: raw ?? (body === undefined ? undefined : JSON.stringify(body)),
-      headers: { Authorization: `Bearer ${token}`, ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}), ...headers }
-    });
-    if (response.status === 429 && attempt === 0) { await new Promise(r => setTimeout(r, Math.min(10, Number(response.headers.get('Retry-After')) || 3) * 1000)); continue; }
-    if (response.status === 204) return null;
-    const data = await response.json().catch(() => ({}));
-    if (response.ok) return data;
-    const detail = data?.error?.message || '';
-    if (/SPDuplicateValuesFoundException|duplicate|unique/i.test(detail)) throw new CrmError('This business is already registered to another rep. Ask Raydo.');
-    if (response.status === 403 || /access denied|accessDenied/i.test(detail)) throw new CrmError('SharePoint says you cannot change this record. Reps can only change records they created. Ask Raydo if it needs changing.');
-    throw new CrmError(`SharePoint did not accept that (${response.status}). ${detail.slice(0, 200)}`);
-  }
-  throw new CrmError('SharePoint is busy. Please try again in a minute.');
-}
-const sitePath = `/sites/${SITE}`;
-const isTest = item => /^test\b/i.test(item.fields?.Title || '');
-
-async function listItems(key, { fresh = false } = {}) {
-  if (!fresh && cache[key]) return cache[key];
-  let next = `${sitePath}/lists/${LIST[key]}/items?expand=fields&$top=500`;
-  const items = [];
-  while (next) { const page = await graph(next); items.push(...page.value); next = page['@odata.nextLink']; }
-  // Test records (names starting with "test") are shown, marked TEST, so the CRM can be tried out safely.
-  return (cache[key] = items);
-}
-const forget = (...keys) => keys.forEach(key => delete cache[key]);
-const createItem = (key, fields) => graph(`${sitePath}/lists/${LIST[key]}/items`, { method: 'POST', body: { fields } });
-const updateItem = (key, id, fields) => graph(`${sitePath}/lists/${LIST[key]}/items/${id}/fields`, { method: 'PATCH', body: fields });
-
-// Site people, for person columns (written as the site user id, not the Microsoft account id).
-async function siteUsers() {
-  if (cache.users) return cache.users;
-  try {
-    const items = [];
-    let next = `${sitePath}/lists/${encodeURIComponent('User Information List')}/items?expand=fields(select=Title,EMail,UserName)&$top=500`;
-    while (next) { const page = await graph(next); items.push(...page.value); next = page['@odata.nextLink']; }
-    cache.users = items.map(item => ({ id: String(item.id), name: item.fields.Title || '', email: String(item.fields.EMail || item.fields.UserName || '').toLowerCase() })).filter(u => u.email);
-  } catch { cache.users = []; }
-  return cache.users;
-}
-const personName = id => cache.users?.find(u => u.id === String(id))?.name || (id ? `Person ${id}` : '');
-
-// ---------- Small helpers ----------
-const createdByMe = item => (item.createdBy?.user?.email || '').toLowerCase() === me.email;
-const ownerOf = company => (company.fields.OwnerRepLookupId ? personName(company.fields.OwnerRepLookupId) : company.createdBy?.user?.displayName || '');
-const ownsLead = company => (company.fields.OwnerRepLookupId ? String(company.fields.OwnerRepLookupId) === me.siteId : createdByMe(company));
-const canEdit = item => isOwner || createdByMe(item);
-const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: ZONE }).format(new Date());
-const dayOf = value => (value ? new Intl.DateTimeFormat('en-CA', { timeZone: ZONE }).format(new Date(value)) : '');
-const showDate = value => (value ? new Date(value).toLocaleDateString('en-AU', { timeZone: ZONE, day: 'numeric', month: 'short', year: 'numeric' }) : '');
-const toSharePointDate = value => (value ? `${value}T02:00:00Z` : null); // 12 or 1 pm in Victoria, so the day never shifts
-const money = value => (typeof value === 'number' ? value.toLocaleString('en-AU', { style: 'currency', currency: 'AUD' }) : '');
-const normalise = name => String(name || '').toLowerCase().replace(/\bpty\.?\s*ltd\.?\b|\blimited\b|\bltd\.?\b/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
-const companyHref = id => `#company/${id}`;
-
+// ---------- Forms ----------
 function field(label, control, hint) {
-  return el('label', {}, label, control, hint ? el('small', { class: 'crm-hint' }, hint) : null);
+  return el('label', {}, label, control, hint ? el('small', {}, hint) : null);
 }
 const input = (name, attrs = {}) => el('input', { name, ...attrs });
 const select = (name, options, value, attrs = {}) => el('select', { name, ...attrs }, el('option', { value: '' }, attrs.required ? 'Pick one' : '—'), options.map(o => el('option', { value: o, selected: o === value }, o)));
@@ -112,7 +18,7 @@ const textarea = (name, value = '', attrs = {}) => { const t = el('textarea', { 
 function crmForm(content, submitLabel, action) {
   const error = el('p', { class: 'form-error', role: 'alert' });
   const button = el('button', { class: 'button', type: 'submit' }, submitLabel);
-  const form = el('form', { class: 'portal-form' }, content, error, button);
+  const form = el('form', { class: 'staff-form' }, content, error, button);
   form.addEventListener('submit', async event => {
     event.preventDefault();
     if (!form.reportValidity()) return;
@@ -125,73 +31,78 @@ function crmForm(content, submitLabel, action) {
 const clean = fields => Object.fromEntries(Object.entries(fields).filter(([, v]) => v !== '' && v !== null && v !== undefined));
 
 // ---------- Views ----------
-const VIEWS = [
-  { id: 'leads', label: 'My leads' },
-  { id: 'due', label: 'Follow-ups due' },
-  { id: 'all', label: 'All businesses' },
-  { id: 'quotes', label: isOwner ? 'Quotes' : 'My quotes' },
-  { id: 'calls', label: isOwner ? 'Calls' : 'My calls' },
-  { id: 'training', label: 'Training' },
-  { id: 'resources', label: 'Resources' }
-];
+// How far a lead has come: one step per open stage, with the stage named beside it.
+function stageMark(stage = 'New') {
+  const at = OPEN_STAGES.indexOf(stage);
+  return el('span', { class: `stage ${stage === 'Won' ? 'won' : stage === 'Lost' ? 'lost' : ''}`.trim() },
+    at < 0 ? null : el('span', { class: 'stage-steps', 'aria-hidden': 'true' }, OPEN_STAGES.map((_, index) => el('span', { class: index <= at ? 'done' : null }))), stage);
+}
+const testTag = item => (isTest(item) ? el('span', { class: 'staff-tag' }, 'TEST') : null);
+const place = company => [company.fields.Town, company.fields.State].filter(Boolean).join(', ');
 
-async function trainingDone() {
-  const rows = await listItems('training');
-  const mine = rows.filter(row => String(row.fields.RepLookupId || '') === me.siteId || createdByMe(row));
-  return new Set(mine.filter(row => row.fields.RaydoSignOff === true).map(row => Number(row.fields.ModuleNumber))).size >= 5;
+const trainingDone = async () => signedModules((await listItems('training')).filter(isMyTraining)).size >= TRAINING_MODULES;
+
+function companyTable(companies, empty, { owners = false } = {}) {
+  if (!companies.length) return emptyState(empty);
+  return el('table', { class: `staff-table leads ${owners ? 'owners' : ''}`.trim() },
+    el('thead', {}, el('tr', {}, ['Business', 'Stage', 'Next step', 'Due', owners ? 'Owner' : null].filter(Boolean).map(h => el('th', { scope: 'col' }, h)))),
+    el('tbody', {}, companies.map(c => el('tr', {},
+      el('td', { class: 'name' }, el('a', { href: companyHref(c.id) }, c.fields.Title), testTag(c), el('small', {}, [c.fields.Industry, place(c)].filter(Boolean).join(', '))),
+      el('td', { class: 'at' }, stageMark(c.fields.Stage)),
+      el('td', { class: 'step' }, c.fields.NextStep || ''),
+      el('td', { class: 'when' }, isOpen(c) ? dueLabel(daysUntil(c.fields.NextStepDue), c.fields.NextStepDue) : ''),
+      owners ? el('td', { class: 'owner' }, ownerOf(c)) : null))));
 }
 
-function companyTable(companies, empty) {
-  if (!companies.length) return el('p', { class: 'note' }, empty);
-  return el('div', { class: 'portal-table' }, el('table', {},
-    el('thead', {}, el('tr', {}, ['Business', 'Stage', 'Next step', 'Due', 'Town', 'Owner'].map(h => el('th', { scope: 'col' }, h)))),
-    el('tbody', {}, companies.map(c => {
-      const due = dayOf(c.fields.NextStepDue);
-      const late = due && due < today() && !['Won', 'Lost'].includes(c.fields.Stage);
-      return el('tr', {},
-        el('td', {}, el('a', { href: companyHref(c.id) }, c.fields.Title), isTest(c) ? [' ', el('span', { class: 'crm-badge' }, 'TEST')] : null),
-        el('td', {}, c.fields.Stage || 'New'), el('td', {}, c.fields.NextStep || ''),
-        el('td', { class: late ? 'crm-late' : null }, showDate(c.fields.NextStepDue), late ? ' (late)' : ''),
-        el('td', {}, [c.fields.Town, c.fields.State].filter(Boolean).join(', ')), el('td', {}, ownerOf(c)));
-    }))));
+// Leads with a row of stage buttons above them. Only stages that hold a lead are shown.
+function leadsByStage(companies, empty, options) {
+  const holder = el('div', {});
+  const groups = [['Open', companies.filter(isOpen)], ...CHOICE.Stage.map(stage => [stage, companies.filter(c => (c.fields.Stage || 'New') === stage)]), ['All', companies]].filter(([name, list]) => list.length || name === 'Open');
+  const buttons = groups.map(([name, list]) => el('button', { type: 'button', 'aria-pressed': 'false', onclick: () => pick(name) }, name, el('span', {}, list.length)));
+  const pick = name => {
+    groups.forEach(([group], index) => buttons[index].setAttribute('aria-pressed', String(group === name)));
+    holder.replaceChildren(companyTable(groups.find(([group]) => group === name)[1], companies.length ? 'No open leads. Pick another stage to see the rest.' : empty, options));
+  };
+  pick('Open');
+  return [companies.length ? el('div', { class: 'staff-filter', role: 'group', 'aria-label': 'Show leads by stage' }, buttons) : null, holder];
 }
-const byDue = (a, b) => (a.fields.NextStepDue || '9999').localeCompare(b.fields.NextStepDue || '9999');
+
+const addButton = () => el('a', { class: 'button', href: '#new' }, 'Add a business');
+const trainingNotice = () => el('div', { class: 'staff-notice' }, el('p', {}, `You can register new leads once Raydo has signed off all ${TRAINING_MODULES} training modules.`), el('a', { class: 'button quiet', href: '#training' }, 'See my training'));
 
 async function leadsView() {
   const companies = (await listItems('companies')).filter(ownsLead).sort(byDue);
   const unlocked = isOwner || await trainingDone();
-  return [el('div', { class: 'crm-heading' }, el('h2', {}, 'My leads'), unlocked ? el('a', { class: 'button', href: '#new' }, 'Add a business') : null),
-    unlocked ? null : el('p', { class: 'crm-callout' }, 'Leads unlock once Raydo has signed off all 5 training modules. ', el('a', { href: '#training' }, 'See your training')),
-    companyTable(companies, 'No leads yet.')];
+  return ['My leads', pageHead('My leads', { action: unlocked ? addButton() : null }), unlocked ? null : trainingNotice(),
+    leadsByStage(companies, unlocked ? 'No leads yet. Add the first business you want to talk to.' : 'No leads yet.')];
 }
 async function dueView() {
-  const day = today();
-  const companies = (await listItems('companies')).filter(c => (isOwner || ownsLead(c)) && c.fields.NextStepDue && dayOf(c.fields.NextStepDue) <= day && !['Won', 'Lost'].includes(c.fields.Stage)).sort(byDue);
-  return [el('h2', {}, isOwner ? 'Follow-ups due (everyone)' : 'Follow-ups due'), companyTable(companies, 'Nothing due. Nice work.')];
+  const companies = (await listItems('companies')).filter(c => (isOwner || ownsLead(c)) && isDue(c)).sort(byDue);
+  return ['Follow-ups', pageHead('Follow-ups', { intro: isOwner ? 'Due today or late, for the whole team.' : 'Due today or late.' }), companyTable(companies, 'Nothing is due. Leads show here on the day their next step is due.', { owners: isOwner })];
 }
 async function allView() {
   const companies = (await listItems('companies')).slice().sort((a, b) => a.fields.Title.localeCompare(b.fields.Title));
-  const holder = el('div', {}, companyTable(companies, 'No businesses yet.'));
+  const holder = el('div', {}, companyTable(companies, 'No businesses yet.', { owners: true }));
   const search = el('input', { type: 'search', placeholder: 'Search by business or town', 'aria-label': 'Search businesses', oninput: () => {
     const term = normalise(search.value);
-    holder.replaceChildren(companyTable(companies.filter(c => normalise(`${c.fields.Title} ${c.fields.Town || ''}`).includes(term)), 'No match. The business is not registered yet.'));
+    holder.replaceChildren(companyTable(companies.filter(c => normalise(`${c.fields.Title} ${c.fields.Town || ''}`).includes(term)), 'No match, so nobody has registered this business yet.', { owners: true }));
   } });
-  return [el('h2', {}, 'All businesses'), el('p', {}, 'Every registered business, so you can check whether one is already taken. You can only change your own.'), search, holder];
+  return ['All businesses', pageHead('All businesses', { intro: 'Check here before you contact a business. You can open any of them, and change the ones you registered.' }),
+    el('div', { class: 'staff-toolbar' }, search), holder];
 }
 
 async function newCompanyView() {
-  if (!isOwner && !await trainingDone()) return [el('h2', {}, 'Add a business'), el('p', { class: 'crm-callout' }, 'Leads unlock once Raydo has signed off all 5 training modules.')];
+  if (!isOwner && !await trainingDone()) return ['Add a business', pageHead('Add a business', { back: { href: '#leads', label: 'my leads' } }), trainingNotice()];
   const companies = await listItems('companies');
   const matches = el('div', { 'aria-live': 'polite' });
   const name = input('Title', { required: true, maxlength: 255, autocomplete: 'off', oninput: () => {
     const term = normalise(name.value);
     const found = term.length < 3 ? [] : companies.filter(c => normalise(c.fields.Title).includes(term) || term.includes(normalise(c.fields.Title)));
-    matches.replaceChildren(found.length ? el('div', { class: 'crm-callout' }, el('p', {}, 'Already registered (check it is not the same business):'),
-      el('ul', {}, found.slice(0, 8).map(c => el('li', {}, el('a', { href: companyHref(c.id) }, c.fields.Title), ` · ${ownerOf(c)}`)))) : '');
+    matches.replaceChildren(found.length ? el('div', { class: 'staff-notice' }, el('p', {}, 'Already registered. Check it is not the same business:'),
+      el('ul', {}, found.slice(0, 8).map(c => el('li', {}, el('a', { href: companyHref(c.id) }, c.fields.Title), `, ${ownerOf(c)}`)))) : '');
   } });
-  return [el('h2', {}, 'Add a business'),
-    el('p', {}, 'The first rep to register a business owns the lead. Search first so you do not register one twice.'),
-    crmForm([
+  return ['Add a business', pageHead('Add a business', { intro: 'The first rep to register a business owns the lead.', back: { href: '#leads', label: 'my leads' } }),
+    el('div', { class: 'staff-panel narrow' }, crmForm([
       field('Business name', name, 'The trading name, as the owner would say it.'), matches,
       el('div', { class: 'form-grid' },
         field('Industry', select('Industry', CHOICE.Industry)), field('Source', select('Source', CHOICE.Source)),
@@ -203,14 +114,14 @@ async function newCompanyView() {
       if (companies.some(c => normalise(c.fields.Title) === normalise(title))) throw new CrmError('This business is already registered to another rep. Ask Raydo.');
       const created = await createItem('companies', clean({ ...values, Title: title, Stage: 'New', NextStepDue: toSharePointDate(values.NextStepDue) }));
       forget('companies');
-      location.hash = companyHref(created.id);
-    })];
+      location.assign(companyHref(created.id));
+    }))];
 }
 
 async function companyView(id) {
   const [companies, contacts, activities, quotes, calls] = await Promise.all(['companies', 'contacts', 'activities', 'quotes', 'calls'].map(key => listItems(key)));
   const company = companies.find(c => c.id === id);
-  if (!company) return [el('h2', {}, 'Business not found'), el('p', {}, 'It may have been removed, or it is a test record.')];
+  if (!company) return ['Business not found', pageHead('Business not found', { back: { href: '#leads', label: 'my leads' } }), emptyState('It may have been removed from the Sales Hub.')];
   const f = company.fields;
   const mine = ownsLead(company) || isOwner || createdByMe(company);
   const linked = list => list.filter(item => String(item.fields.CompanyLookupId) === String(id));
@@ -221,59 +132,70 @@ async function companyView(id) {
   const site = safeUrl(f.Website?.Url || f.Website);
 
   const details = mine ? crmForm([
-    el('div', { class: 'form-grid' },
-      field('Stage', select('Stage', CHOICE.Stage, f.Stage || 'New', { required: true })),
-      field('Next step', input('NextStep', { maxlength: 255, value: f.NextStep || '' })),
-      field('Next step due', input('NextStepDue', { type: 'date', value: dayOf(f.NextStepDue) })),
+    field('Stage', select('Stage', CHOICE.Stage, f.Stage || 'New', { required: true })),
+    field('Next step', input('NextStep', { maxlength: 255, value: f.NextStep || '' })),
+    field('Due', input('NextStepDue', { type: 'date', value: dayOf(f.NextStepDue) })),
+    field('Notes', textarea('Notes', f.Notes || '')),
+    el('details', {}, el('summary', {}, 'Business details'), el('div', { class: 'form-grid' },
       field('Industry', select('Industry', CHOICE.Industry, f.Industry)),
+      field('Source', select('Source', CHOICE.Source, f.Source)),
       field('Town', input('Town', { maxlength: 255, value: f.Town || '' })),
-      field('State', select('State', CHOICE.State, f.State)),
-      field('Source', select('Source', CHOICE.Source, f.Source))),
-    field('Notes', textarea('Notes', f.Notes || ''))
+      field('State', select('State', CHOICE.State, f.State))))
   ], 'Save changes', async values => {
     await updateItem('companies', id, { ...values, NextStepDue: toSharePointDate(values.NextStepDue), Industry: values.Industry || null, State: values.State || null, Source: values.Source || null });
-    forget('companies'); render();
-  }) : el('dl', { class: 'portal-facts' },
-    ...[['Stage', f.Stage], ['Next step', f.NextStep], ['Due', showDate(f.NextStepDue)], ['Industry', f.Industry], ['Town', [f.Town, f.State].filter(Boolean).join(', ')], ['Source', f.Source], ['Notes', f.Notes]]
-      .flatMap(([k, v]) => [el('dt', {}, k), el('dd', {}, v || '—')]));
+    forget('companies'); say('Changes saved'); render();
+  }) : el('dl', { class: 'staff-facts' },
+    [['Next step', f.NextStep], ['Due', showDate(f.NextStepDue)], ['Source', f.Source], ['Notes', f.Notes]].map(([k, v]) => el('div', {}, el('dt', {}, k), el('dd', { class: v ? null : 'missing' }, v || 'Not added'))));
 
   let reassign = null;
   if (isOwner) {
     const people = await siteUsers();
     reassign = people.length ? crmForm([field('Lead owner', select('OwnerRepLookupId', [], null, { required: true }))], 'Reassign lead', async values => {
-      await updateItem('companies', id, { OwnerRepLookupId: values.OwnerRepLookupId }); forget('companies'); render();
+      await updateItem('companies', id, { OwnerRepLookupId: values.OwnerRepLookupId }); forget('companies'); say('Lead reassigned'); render();
     }) : null;
     reassign?.querySelector('select').append(...people.map(p => el('option', { value: p.id, selected: p.id === String(f.OwnerRepLookupId || '') }, `${p.name} (${p.email})`)));
   }
 
-  return [
-    el('p', {}, el('a', { href: '#leads' }, '← My leads')),
-    el('h2', {}, f.Title),
-    el('p', { class: 'note' }, `Owned by ${ownerOf(company) || 'unknown'}`, site ? [' · ', el('a', { href: site, rel: 'noopener' }, 'Website ↗')] : ''),
-    mine ? null : el('p', { class: 'crm-callout' }, 'This business is registered to another rep. You can see it, but only they or Raydo can change it.'),
-    details, reassign,
-    section('Contacts', companyContacts.map(contactCard), mine ? addContactForm(id) : null),
-    section('Activity', companyActivities.map(activityCard), addActivityForm(company, mine)),
-    section('Quotes', companyQuotes.map(quoteCard), addQuoteForm(id)),
-    section('Call recordings', companyCalls.map(callCard), addCallForm(company))
+  const first = companyContacts.find(contact => contact.fields.ContactPermission !== 'Do not contact' && contact.fields.Phone);
+  return [f.Title,
+    pageHead(f.Title, { back: { href: mine ? '#leads' : '#all', label: mine ? 'my leads' : 'all businesses' },
+      action: first ? el('a', { class: 'button', href: telLink(first.fields.Phone) }, `Call ${first.fields.Title}`) : null,
+      intro: [testTag(company), [f.Industry, place(company)].filter(Boolean).join(' in '), `Registered to ${ownerOf(company) || 'unknown'}`, site ? el('a', { href: site, rel: 'noopener' }, 'Website') : null].filter(Boolean).map(part => el('span', {}, part)) }),
+    stagePath(f.Stage),
+    mine ? null : el('div', { class: 'staff-notice' }, el('p', {}, 'This business is registered to another rep. Only they or Raydo can change it.')),
+    el('div', { class: 'staff-columns company' },
+      el('div', { class: 'staff-stack' }, el('section', { class: 'staff-panel' }, el('div', { class: 'staff-panel-head' }, el('h2', {}, 'Next step')), details),
+        reassign ? el('section', { class: 'staff-panel' }, el('div', { class: 'staff-panel-head' }, el('h2', {}, 'Lead owner')), reassign) : null),
+      el('div', { class: 'staff-stack' },
+        section('Contacts', companyContacts.map(contactCard), 'Add a contact', mine ? addContactForm(id) : null),
+        section('Activity', companyActivities.map(activityCard), 'Log an activity', addActivityForm(company, mine), 'timeline'),
+        section('Quotes', companyQuotes.map(quoteCard), 'Write a quote', addQuoteForm(id)),
+        section('Call recordings', companyCalls.map(callCard), 'Upload a recording', addCallForm(company))))
   ];
 }
 
-function section(title, cards, form) {
-  return el('section', { class: 'crm-section' }, el('h3', {}, title),
-    cards.length ? el('ul', { class: 'crm-cards' }, cards) : el('p', { class: 'note' }, 'None yet.'),
-    form ? el('details', { class: 'crm-add' }, el('summary', {}, `Add ${title.toLowerCase().replace(/s$/, '').replace('activity', 'an activity')}`), form) : null);
+// The five open stages in order, with the current one marked. Won and lost leads show their result instead.
+function stagePath(stage = 'New') {
+  if (!OPEN_STAGES.includes(stage)) return el('p', { class: `stage-result ${stage.toLowerCase()}` }, stage === 'Won' ? 'Won. This business is a customer.' : 'Lost. Change the stage to open it again.');
+  const at = OPEN_STAGES.indexOf(stage);
+  return el('ol', { class: 'stage-path', 'aria-label': 'Stage' }, OPEN_STAGES.map((name, index) => el('li', { class: index < at ? 'done' : null, 'aria-current': index === at ? 'step' : null }, name)));
 }
 
+function section(title, cards, addLabel, form, kind = '') {
+  return el('section', { class: 'staff-panel' }, el('div', { class: 'staff-panel-head' }, el('h2', {}, title)),
+    cards.length ? el('ul', { class: `staff-cards ${kind}`.trim() }, cards) : el('p', { class: 'staff-note' }, 'None yet.'),
+    form ? el('details', { class: 'staff-add' }, el('summary', {}, addLabel), form) : null);
+}
+
+const telLink = phone => `tel:${phone.replace(/[^\d+]/g, '')}`;
 function contactCard(contact) {
   const f = contact.fields;
   const blocked = f.ContactPermission === 'Do not contact';
-  const phone = safeUrl(f.Phone ? `tel:${f.Phone.replace(/[^\d+]/g, '')}` : '');
   const mail = safeUrl(f.Email ? `mailto:${f.Email.trim()}` : '');
-  return el('li', {}, el('strong', {}, f.Title), f.Role ? ` · ${f.Role}` : '',
-    blocked ? el('p', { class: 'crm-late' }, 'Do not contact') : el('p', {},
-      phone ? el('a', { href: phone }, `Call ${f.Phone}`) : '', phone && mail ? ' · ' : '', mail ? el('a', { href: mail }, `Email ${f.Email}`) : ''),
-    f.ContactPermission && !blocked ? el('small', { class: 'crm-hint' }, f.ContactPermission) : null);
+  return el('li', {}, el('div', { class: 'card-top' }, el('strong', {}, f.Title), f.Role ? el('span', {}, f.Role) : null),
+    blocked ? el('p', { class: 'staff-late' }, 'Do not contact') : el('div', { class: 'staff-actions' },
+      f.Phone ? el('a', { class: 'button quiet', href: telLink(f.Phone) }, `Call ${f.Phone}`) : null, mail ? el('a', { class: 'button quiet', href: mail, title: f.Email }, 'Email') : null),
+    f.ContactPermission && !blocked ? el('small', {}, f.ContactPermission) : null);
 }
 function addContactForm(companyId) {
   return crmForm([
@@ -282,16 +204,16 @@ function addContactForm(companyId) {
       field('Phone', input('Phone', { type: 'tel', maxlength: 255 })), field('Email', input('Email', { type: 'email', maxlength: 255 }))),
     field('Permission to contact', select('ContactPermission', CHOICE.ContactPermission, null, { required: true }))
   ], 'Save contact', async values => {
-    await createItem('contacts', clean({ ...values, CompanyLookupId: String(companyId) })); forget('contacts'); render();
+    await createItem('contacts', clean({ ...values, CompanyLookupId: String(companyId) })); forget('contacts'); say('Contact added'); render();
   });
 }
 
 function activityCard(activity) {
   const f = activity.fields;
-  return el('li', {}, el('strong', {}, `${f.Type || 'Note'}: ${f.Title}`), ` · ${showDate(f.ActivityDate)}`,
+  return el('li', {}, el('div', { class: 'card-top' }, el('strong', {}, f.Title), el('span', {}, `${f.Type || 'Note'}, ${showDate(f.ActivityDate)}`)),
     f.Outcome ? el('p', {}, f.Outcome) : null,
-    f.NextStep ? el('small', { class: 'crm-hint' }, `Next: ${f.NextStep}${f.NextStepDue ? ` by ${showDate(f.NextStepDue)}` : ''}`) : null,
-    typeof f.AIScore === 'number' ? el('small', { class: 'crm-hint' }, `AI score ${f.AIScore}`) : null);
+    f.NextStep ? el('small', {}, `Next: ${f.NextStep}${f.NextStepDue ? ` by ${showDate(f.NextStepDue)}` : ''}`) : null,
+    typeof f.AIScore === 'number' ? el('small', {}, `AI score ${f.AIScore}`) : null);
 }
 function addActivityForm(company, canUpdateCompany) {
   return crmForm([
@@ -304,17 +226,17 @@ function addActivityForm(company, canUpdateCompany) {
     await createItem('activities', clean({ ...values, CompanyLookupId: String(company.id), ActivityDate: toSharePointDate(values.ActivityDate), NextStepDue: toSharePointDate(values.NextStepDue) }));
     // The brief asks for the company's next step to match the latest activity.
     if (canUpdateCompany && (values.NextStep || values.NextStepDue)) await updateItem('companies', company.id, clean({ NextStep: values.NextStep, NextStepDue: toSharePointDate(values.NextStepDue) }));
-    forget('activities', 'companies'); render();
+    forget('activities', 'companies'); say('Activity logged'); render();
   });
 }
 
-const draftLabel = () => (PRICES_ARE_PLACEHOLDERS ? el('span', { class: 'crm-badge' }, 'DRAFT') : null);
-function quoteCard(quote) {
+const draftLabel = () => (PRICES_ARE_PLACEHOLDERS ? el('span', { class: 'staff-tag' }, 'DRAFT') : null);
+function quoteCard(quote, business) {
   const f = quote.fields;
   const actions = [];
-  const set = (status, label, extra = {}) => el('button', { type: 'button', class: 'portal-secondary', onclick: async event => {
+  const set = (status, label, extra = {}) => el('button', { type: 'button', class: `button ${['Approved', 'Awaiting Raydo', 'Sent', 'Accepted'].includes(status) ? '' : 'quiet'}`.trim(), onclick: async event => {
     event.target.disabled = true;
-    try { await updateItem('quotes', quote.id, { Status: status, ...extra }); forget('quotes'); render(); }
+    try { await updateItem('quotes', quote.id, { Status: status, ...extra }); forget('quotes'); say(`Quote moved to ${status}`); render(); }
     catch (e) { event.target.after(el('span', { class: 'form-error' }, ` ${e.message}`)); event.target.disabled = false; }
   } }, label);
   const own = createdByMe(quote);
@@ -325,11 +247,13 @@ function quoteCard(quote) {
   }
   if ((own || isOwner) && f.Status === 'Approved') actions.push(set('Sent', 'Mark as sent to customer'));
   if ((own || isOwner) && f.Status === 'Sent') actions.push(set('Accepted', 'Customer accepted'), set('Lost', 'Lost'));
-  return el('li', {}, el('strong', {}, f.Title), ' ', draftLabel(), el('p', {},
-    [f.Offer, f.Quantity ? `× ${f.Quantity}` : '', f.Total !== undefined ? `= ${money(f.Total)} (no GST)` : ''].filter(Boolean).join(' ')),
-  el('small', { class: 'crm-hint' }, `Status: ${f.Status || 'Draft'}${f.ApprovedByLookupId ? ` · approved by ${personName(f.ApprovedByLookupId)}` : ''}`),
-  actions.length ? el('div', { class: 'crm-actions' }, actions) : null,
-  f.Status && !['Approved', 'Sent', 'Accepted', 'Lost'].includes(f.Status) && own ? el('small', { class: 'crm-hint' }, 'Do not send this to the customer until Raydo approves it.') : null);
+  const status = f.Status || 'Draft';
+  return el('li', {}, business || null,
+    el('div', { class: 'card-top' }, el('strong', {}, f.Title, draftLabel()), el('span', { class: `quote-status ${status === 'Accepted' ? 'won' : status === 'Awaiting Raydo' ? 'waiting' : ''}`.trim() }, status)),
+    el('p', {}, [f.Offer, f.Quantity ? `× ${f.Quantity}` : '', f.Total !== undefined ? `= ${money(f.Total)} (no GST)` : ''].filter(Boolean).join(' ')),
+    f.ApprovedByLookupId ? el('small', {}, `Approved by ${personName(f.ApprovedByLookupId)}`) : null,
+    !['Approved', 'Sent', 'Accepted', 'Lost'].includes(status) && own ? el('small', {}, 'Do not send this to the customer until Raydo approves it.') : null,
+    actions.length ? el('div', { class: 'staff-actions' }, actions) : null);
 }
 function addQuoteForm(companyId) {
   const total = el('output', {}, money(0));
@@ -345,24 +269,26 @@ function addQuoteForm(companyId) {
     });
   }).catch(() => {});
   return crmForm([
-    el('p', { class: 'crm-callout' }, 'Prices are placeholders, so every quote is a DRAFT. No GST is charged. Any discount needs Raydo, so every quote goes to Raydo before it is sent.'),
+    el('p', { class: 'staff-note' }, 'Prices are placeholders, so every quote is a DRAFT. No GST is charged. Any discount needs Raydo, so every quote goes to Raydo before it is sent.'),
     el('div', { class: 'form-grid' },
       field('Quote name', input('Title', { required: true, maxlength: 255 })), field('Offer', offer),
       field('Quantity', quantity), field('Unit price (AUD)', unit)),
-    el('p', {}, 'Total: ', total)
+    el('p', { class: 'form-total' }, 'Total ', total)
   ], 'Save and send to Raydo', async values => {
     const q = Number(values.Quantity), p = Number(values.UnitPrice);
     await createItem('quotes', { Title: values.Title, Offer: values.Offer, Quantity: q, UnitPrice: p, Total: Math.round(q * p * 100) / 100, Status: 'Awaiting Raydo', CompanyLookupId: String(companyId) });
-    forget('quotes'); render();
+    forget('quotes'); say('Quote sent to Raydo'); render();
   });
 }
 
-function callCard(call) {
+function callCard(call, business) {
   const f = call.fields;
   const link = safeUrl(call.webUrl);
-  return el('li', {}, link ? el('a', { href: link, rel: 'noopener' }, `${f.CallType || 'Call'} on ${showDate(f.CallDate)} ↗`) : `${f.CallType || 'Call'} on ${showDate(f.CallDate)}`,
-    el('p', {}, [f.Outcome, personName(f.RepLookupId)].filter(Boolean).join(' · ')),
-    el('small', { class: 'crm-hint' }, `${f.ReviewStatus || 'To review'}${typeof f.CallScore === 'number' ? ` · score ${f.CallScore}` : ''}${f.BestCall ? ' · best call' : ''}`));
+  const title = `${f.CallType || 'Call'}, ${showDate(f.CallDate)}`;
+  return el('li', {}, business || null,
+    el('div', { class: 'card-top' }, el('strong', {}, link ? el('a', { href: link, rel: 'noopener' }, title) : title), el('span', {}, f.ReviewStatus || 'To review')),
+    el('p', {}, [f.Outcome, personName(f.RepLookupId)].filter(Boolean).join(', ')),
+    typeof f.CallScore === 'number' || f.BestCall ? el('small', {}, [typeof f.CallScore === 'number' ? `Score ${f.CallScore}` : '', f.BestCall ? 'Best call' : ''].filter(Boolean).join(', ')) : null);
 }
 function addCallForm(company) {
   const progress = el('progress', { max: 100, value: 0, hidden: true });
@@ -372,8 +298,8 @@ function addCallForm(company) {
       field('Call date', input('CallDate', { type: 'date', required: true, value: today() })),
       field('Call type', select('CallType', CHOICE.CallType, null, { required: true })),
       field('Outcome', select('Outcome', CHOICE.CallOutcome, null, { required: true }))),
-    el('label', { class: 'crm-check' }, el('input', { type: 'checkbox', name: 'RecordingConsent', value: CHOICE.RecordingConsent, required: true }), ` ${CHOICE.RecordingConsent}.`),
-    el('p', { class: 'note' }, 'Recordings are private to the team. Never share them outside Skunkworks.'),
+    el('label', { class: 'check' }, el('input', { type: 'checkbox', name: 'RecordingConsent', value: CHOICE.RecordingConsent, required: true }), ` ${CHOICE.RecordingConsent}.`),
+    el('p', { class: 'staff-note' }, 'Recordings are private to the team. Never share them outside Skunkworks.'),
     progress
   ], 'Upload recording', async (values, form) => {
     if (values.RecordingConsent !== CHOICE.RecordingConsent) throw new CrmError('Tick the box to confirm you told the customer the call was recorded.');
@@ -385,7 +311,7 @@ function addCallForm(company) {
       RepLookupId: me.siteId, CompanyLookupId: String(company.id), CallDate: toSharePointDate(values.CallDate),
       CallType: values.CallType, Outcome: values.Outcome, RecordingConsent: CHOICE.RecordingConsent
     } });
-    forget('calls'); render();
+    forget('calls'); say('Recording uploaded'); render();
   });
 }
 // Uploads in 5 MB pieces (call audio is usually over the 4 MB single-upload limit). Returns the list item id.
@@ -409,93 +335,95 @@ async function uploadRecording(file, label, onProgress) {
   return listItem.id;
 }
 
+// The business a quote or call belongs to, shown on the lists that mix businesses.
+async function businessLinks() {
+  const companies = await listItems('companies');
+  return id => { const company = companies.find(c => String(c.id) === String(id)); return company ? el('a', { class: 'card-business', href: companyHref(id) }, company.fields.Title) : el('span', { class: 'card-business' }, 'Unknown business'); };
+}
+const cardGroup = (title, cards, empty) => el('section', { class: 'staff-section' }, el('h2', {}, title), cards.length ? el('ul', { class: 'staff-cards grid' }, cards) : emptyState(empty));
+
 async function quotesView() {
-  const [quotes, companies] = await Promise.all([listItems('quotes'), listItems('companies')]);
-  const name = id => companies.find(c => String(c.id) === String(id))?.fields.Title || 'Unknown business';
-  const group = (title, list) => [el('h3', {}, title), list.length ? el('ul', { class: 'crm-cards' }, list.map(q => {
-    const card = quoteCard(q); card.prepend(el('a', { href: companyHref(q.fields.CompanyLookupId) }, name(q.fields.CompanyLookupId)), el('br'));
-    return card;
-  })) : el('p', { class: 'note' }, 'None.')];
-  const mine = quotes.filter(createdByMe);
-  return [el('h2', {}, isOwner ? 'Quotes' : 'My quotes'), draftLabel() ? el('p', { class: 'note' }, 'Prices are placeholders until real prices are set, so every quote is a DRAFT.') : null,
-    ...(isOwner ? group('Awaiting Raydo', quotes.filter(q => q.fields.Status === 'Awaiting Raydo')) : []),
-    ...group(isOwner ? 'Quotes I made' : 'My quotes', mine)];
+  const [quotes, business] = await Promise.all([listItems('quotes'), businessLinks()]);
+  const card = quote => quoteCard(quote, business(quote.fields.CompanyLookupId));
+  const waiting = quotes.filter(q => q.fields.Status === 'Awaiting Raydo');
+  return ['Quotes', pageHead('Quotes', { intro: PRICES_ARE_PLACEHOLDERS ? 'Prices are placeholders until real prices are set, so every quote is a DRAFT. Write a quote from the business’s page.' : 'Write a quote from the business’s page.' }),
+    isOwner ? cardGroup('Awaiting approval', waiting.map(card), 'No quotes are waiting.') : null,
+    cardGroup(isOwner ? 'Quotes I made' : 'My quotes', quotes.filter(createdByMe).map(card), 'You have not written a quote yet.')];
 }
 
 async function callsView() {
-  const [calls, companies] = await Promise.all([listItems('calls'), listItems('companies')]);
-  const name = id => companies.find(c => String(c.id) === String(id))?.fields.Title || 'Unknown business';
-  const show = list => (list.length ? el('ul', { class: 'crm-cards' }, list.map(c => { const card = callCard(c); card.prepend(el('a', { href: companyHref(c.fields.CompanyLookupId) }, name(c.fields.CompanyLookupId)), el('br')); return card; })) : el('p', { class: 'note' }, 'None.'));
+  const [calls, business] = await Promise.all([listItems('calls'), businessLinks()]);
+  const cards = list => list.map(call => callCard(call, business(call.fields.CompanyLookupId)));
   const mine = calls.filter(c => String(c.fields.RepLookupId || '') === me.siteId || createdByMe(c));
-  return [el('h2', {}, isOwner ? 'Calls' : 'My calls'), el('p', {}, 'Upload a recording from the business page it belongs to.'),
-    ...(isOwner ? [el('h3', {}, 'To review'), show(calls.filter(c => (c.fields.ReviewStatus || 'To review') === 'To review'))] : []),
-    el('h3', {}, isOwner ? 'My calls' : 'Recorded calls'), show(mine),
-    el('h3', {}, 'Best calls'), show(calls.filter(c => c.fields.BestCall).sort((a, b) => (b.fields.CallScore || 0) - (a.fields.CallScore || 0)))];
+  return ['Calls', pageHead('Calls', { intro: 'Upload a recording from the page of the business you called.' }),
+    isOwner ? cardGroup('To review', cards(calls.filter(c => (c.fields.ReviewStatus || 'To review') === 'To review')), 'No calls are waiting for review.') : null,
+    cardGroup('My calls', cards(mine), 'You have not uploaded a call yet.'),
+    cardGroup('Best calls', cards(calls.filter(c => c.fields.BestCall).sort((a, b) => (b.fields.CallScore || 0) - (a.fields.CallScore || 0))), 'No calls have been picked as best calls yet.')];
 }
 
 async function trainingView() {
   const rows = await listItems('training');
-  const visible = (isOwner ? rows : rows.filter(row => String(row.fields.RepLookupId || '') === me.siteId || createdByMe(row)))
+  const visible = (isOwner ? rows : rows.filter(isMyTraining))
     .sort((a, b) => personName(a.fields.RepLookupId).localeCompare(personName(b.fields.RepLookupId)) || (a.fields.ModuleNumber || 0) - (b.fields.ModuleNumber || 0));
-  const signed = new Set(visible.filter(r => r.fields.RaydoSignOff).map(r => Number(r.fields.ModuleNumber)));
-  return [el('h2', {}, 'Training'),
-    isOwner ? el('p', {}, 'Only owners can sign off a module. A module passes at 8 out of 10.') : el('p', {}, `${signed.size} of 5 modules signed off. Leads unlock at 5.`),
-    visible.length ? el('div', { class: 'portal-table' }, el('table', {},
-      el('thead', {}, el('tr', {}, ['Rep', 'Module', 'Quiz score', 'Completed', 'Raydo sign-off'].map(h => el('th', { scope: 'col' }, h)))),
-      el('tbody', {}, visible.map(row => {
-        const f = row.fields;
-        const passed = typeof f.QuizScore === 'number' && f.QuizScore >= 8;
-        const sign = isOwner && !f.RaydoSignOff ? el('button', { type: 'button', class: 'portal-secondary', onclick: async event => {
-          event.target.disabled = true;
-          try { await updateItem('training', row.id, { RaydoSignOff: true }); forget('training'); render(); }
-          catch (e) { event.target.after(el('span', { class: 'form-error' }, ` ${e.message}`)); event.target.disabled = false; }
-        } }, 'Sign off') : null;
-        return el('tr', {}, el('td', {}, personName(f.RepLookupId) || f.Title), el('td', {}, f.ModuleNumber ?? ''),
-          el('td', { class: passed ? null : 'crm-late' }, typeof f.QuizScore === 'number' ? `${f.QuizScore}/10` : '—'),
-          el('td', {}, showDate(f.CompletedDate)), el('td', {}, f.RaydoSignOff ? 'Signed off' : (sign || 'Waiting')));
-      })))) : el('p', { class: 'note' }, 'No training records yet. Your modules are in Resources.')];
+  const signed = signedModules(visible).size;
+  return ['Training', pageHead('Training', { intro: isOwner ? 'Only owners can sign off a module. A module passes at 8 out of 10.' : `${signed} of ${TRAINING_MODULES} modules signed off. You can register new leads once all ${TRAINING_MODULES} are done.`,
+    action: el('a', { class: 'button quiet', href: `${SITE_URL}/Sales%20Resources/Training`, rel: 'noopener' }, 'Open the modules') }),
+  visible.length ? el('table', { class: 'staff-table training' },
+    el('thead', {}, el('tr', {}, [isOwner ? 'Rep' : null, 'Module', 'Quiz score', 'Completed', 'Sign-off'].filter(Boolean).map(h => el('th', { scope: 'col' }, h)))),
+    el('tbody', {}, visible.map(row => {
+      const f = row.fields;
+      const scored = typeof f.QuizScore === 'number';
+      const sign = isOwner && !f.RaydoSignOff ? el('button', { type: 'button', class: 'button quiet', onclick: async event => {
+        event.target.disabled = true;
+        try { await updateItem('training', row.id, { RaydoSignOff: true }); forget('training'); say('Module signed off'); render(); }
+        catch (e) { event.target.after(el('span', { class: 'form-error' }, ` ${e.message}`)); event.target.disabled = false; }
+      } }, 'Sign off') : null;
+      return el('tr', {}, isOwner ? el('td', { class: 'name' }, personName(f.RepLookupId) || f.Title) : null, el('td', { class: 'at' }, `Module ${f.ModuleNumber ?? ''}`),
+        el('td', { class: scored && f.QuizScore < 8 ? 'staff-late' : null }, scored ? `${f.QuizScore} out of 10` : 'No score yet'),
+        el('td', { class: 'when' }, showDate(f.CompletedDate)), el('td', { class: 'sign' }, f.RaydoSignOff ? el('span', { class: 'stage won' }, 'Signed off') : (sign || 'Waiting for Raydo')));
+    }))) : emptyState('No training records yet. Open the modules to start the first one.')];
 }
 
 function resourcesView() {
   const folder = path => `${SITE_URL}/Sales%20Resources/${path}`;
-  return [el('h2', {}, 'Sales resources'), el('p', {}, 'These open in SharePoint. They are read only here.'),
-    el('ul', { class: 'portal-cards' }, [
+  return ['Resources', pageHead('Resources', { intro: 'These open in SharePoint.' }),
+    el('ul', { class: 'staff-tools' }, [
       ['Training', 'Modules 1 to 5', folder('Training')],
       ['Scripts', 'What to say on calls', folder('Scripts')],
       ['Playbooks', 'How we run each stage', folder('Playbooks')],
       ['Products', 'One sheet per offer, and the quote calculator', folder('Products')],
       ['Sales Hub', 'The full SharePoint site', SITE_URL]
-    ].map(([name, text, href]) => el('li', {}, el('a', { href, rel: 'noopener' }, el('strong', {}, `${name} ↗`), el('span', {}, text)))))];
+    ].map(([name, text, href]) => el('li', {}, el('a', { href, rel: 'noopener' }, el('strong', {}, name), el('span', {}, text)))))];
 }
 
 // ---------- Page ----------
-function needsMicrosoft(message) {
-  const error = el('p', { class: 'form-error', role: 'alert' });
-  return [el('h2', {}, 'Sign in with Microsoft'), el('p', {}, message),
-    el('button', { class: 'button', type: 'button', onclick: () => startMicrosoft({ next: 'crm.html' }).catch(e => { error.textContent = e.message; }) }, 'Continue with Microsoft'), error];
-}
+// Each view returns its title, then what goes on the page.
+const VIEWS = { leads: leadsView, due: dueView, all: allView, quotes: quotesView, calls: callsView, training: trainingView, resources: resourcesView, new: newCompanyView, company: companyView };
 
 let renderCount = 0;
 async function render() {
-  const [view, id] = location.hash.slice(1).split('/');
-  const active = VIEWS.find(v => v.id === view)?.id || (view === 'company' || view === 'new' ? null : 'leads');
-  nav.replaceChildren(...VIEWS.map(v => el('a', { href: `#${v.id}`, class: 'portal-tab', 'aria-current': v.id === active ? 'page' : null }, v.label)));
+  const [wanted, id] = location.hash.slice(1).split('/');
+  const view = Object.hasOwn(VIEWS, wanted) ? wanted : 'leads';
   const ticket = ++renderCount;
-  app.replaceChildren(el('p', { class: 'note' }, 'Loading from SharePoint…'));
-  let content;
+  setActive(view === 'new' || view === 'company' ? 'leads' : view);
+  loading('Loading from SharePoint…');
+  let page;
   try {
-    if (me.siteId === null) { const people = await siteUsers(); me.siteId = people.find(p => p.email === me.email)?.id || ''; }
-    content = view === 'company' ? await companyView(id)
-      : view === 'new' ? await newCompanyView()
-        : await ({ leads: leadsView, due: dueView, all: allView, quotes: quotesView, calls: callsView, training: trainingView, resources: resourcesView }[active])();
+    await findMe();
+    page = await VIEWS[view](id);
+    listItems('companies').then(list => setCount('due', list.filter(c => (isOwner || ownsLead(c)) && isDue(c)).length, 'due')).catch(() => {});
   } catch (error) {
-    if (error.needsMicrosoft) content = needsMicrosoft(error.message);
-    else content = [el('p', { class: 'form-error', role: 'alert' }, error instanceof CrmError ? error.message : `Something went wrong: ${error.message}`), el('button', { type: 'button', class: 'portal-secondary', onclick: () => { Object.keys(cache).forEach(k => forget(k)); render(); } }, 'Try again')];
+    page = ['Sales CRM', pageHead('Sales CRM'), error.needsMicrosoft ? microsoftPrompt(error.message, 'crm.html')
+      : problemNotice(error instanceof CrmError ? error.message : `Something went wrong: ${error.message}`, () => { forget(...Object.keys(cache)); render(); })];
   }
-  if (ticket === renderCount) app.replaceChildren(...[].concat(content).filter(Boolean));
+  if (ticket !== renderCount) return;
+  const [title, ...content] = page;
+  show(title, content.flat());
 }
 
 if (session) {
+  mountShell(session.user);
   window.addEventListener('hashchange', render);
   render();
+  loadProfile().catch(() => {}); // Fills in the photo.
 }
