@@ -55,7 +55,7 @@ As the page scrolls, Skunkie comes apart along his joints and his pieces rebuild
 | Both | `index.html`, `signin.js`, `portal.js`. Agree on changes to these first. |
 
 - Pages by level: staff see Home, My profile and Tools. Sales also see leads, follow-ups, quotes, calls, training and resources. Admins also see People (levels, switching accounts on and off). The sign-in service and SharePoint enforce the levels; hiding a menu item is not the protection.
-- Job title, phone, location and photo on My profile are read from the person's Microsoft 365 account with the `User.Read` permission, and kept for that browser tab only.
+- Job title, phone, location and photo on My profile are read from the person's Microsoft 365 account with the `User.Read` permission, and kept in memory only. The photo is kept for that browser tab.
 - The check-up link uses the part of the person's email before the @ as its partner code.
 - The staff pages have their own frame instead of the website header and footer, because someone at work needs the staff menu, not the services menu.
 

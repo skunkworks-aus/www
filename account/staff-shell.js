@@ -100,7 +100,7 @@ export function mountShell(user) {
 }
 
 function leave() {
-  try { sessionStorage.removeItem(PROFILE); } catch {}
+  try { sessionStorage.removeItem(PHOTO); } catch {}
   signOut();
   location.replace('index.html');
 }
@@ -156,21 +156,22 @@ export function initials(person) {
 export function avatar(person, size = '') {
   const own = session()?.user.id === person.id;
   const node = el('span', { class: `staff-avatar ${size}`.trim(), 'aria-hidden': 'true', ...(own ? { dataset: { own: size || 'small' } } : {}) }, initials(person));
-  const photo = own && savedProfile()?.photo;
+  const photo = own && savedPhoto();
   if (photo) usePhoto(node, photo);
   return node;
 }
 const usePhoto = (node, photo) => node.replaceChildren(el('img', { src: photo, alt: '' }));
 
-// Job title, phone, place and photo come from the person's own Microsoft 365 account. Kept for this browser tab only.
-const PROFILE = 'skw.staff-profile';
-function savedProfile() {
-  try { const saved = JSON.parse(sessionStorage.getItem(PROFILE) || 'null'); return saved?.id === session()?.user.id ? saved : null; } catch { return null; }
+// Job title, phone, place and photo come from the person's own Microsoft 365 account. The details are kept in memory only.
+// The photo is kept for this browser tab, so it does not flicker between pages.
+const PHOTO = 'skw.staff-photo';
+function savedPhoto() {
+  try { const saved = JSON.parse(sessionStorage.getItem(PHOTO) || 'null'); return saved?.id === session()?.user.id ? saved.photo : ''; } catch { return ''; }
 }
+let known = null;
 let asking = null;
 export async function loadProfile({ fresh = false } = {}) {
-  const saved = savedProfile();
-  if (saved && !fresh) return saved;
+  if (known && !fresh) return known;
   asking ??= askMicrosoft().finally(() => { asking = null; });
   return asking;
 }
@@ -179,14 +180,15 @@ async function askMicrosoft() {
   const response = await fetch('https://graph.microsoft.com/v1.0/me?$select=displayName,jobTitle,department,officeLocation,mobilePhone,businessPhones', { headers });
   if (!response.ok) throw new Error('Microsoft 365 did not send your details. Try again in a minute.');
   const details = await response.json();
-  const profile = { id: session()?.user.id, title: details.jobTitle || '', department: details.department || '', place: details.officeLocation || '', phone: details.mobilePhone || details.businessPhones?.[0] || '', photo: '' };
+  known = { title: details.jobTitle || '', department: details.department || '', place: details.officeLocation || '', phone: details.mobilePhone || details.businessPhones?.[0] || '' };
+  let photo = '';
   try {
     const picture = await fetch('https://graph.microsoft.com/v1.0/me/photos/240x240/$value', { headers });
-    if (picture.ok) profile.photo = await asDataUrl(await picture.blob());
+    if (picture.ok) photo = await asDataUrl(await picture.blob());
   } catch { /* No photo: the initials stay. */ }
-  try { sessionStorage.setItem(PROFILE, JSON.stringify(profile)); } catch {}
-  if (profile.photo) document.querySelectorAll('.staff-avatar[data-own]').forEach(node => usePhoto(node, profile.photo));
-  return profile;
+  try { sessionStorage.setItem(PHOTO, JSON.stringify({ id: session()?.user.id, photo })); } catch {}
+  if (photo) document.querySelectorAll('.staff-avatar[data-own]').forEach(node => usePhoto(node, photo));
+  return known;
 }
 const asDataUrl = blob => new Promise((resolve, reject) => { const reader = new FileReader(); reader.onload = () => resolve(reader.result); reader.onerror = () => reject(reader.error); reader.readAsDataURL(blob); });
 
