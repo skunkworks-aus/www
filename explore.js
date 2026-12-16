@@ -35,7 +35,7 @@
   // name: [x, y, width, height] in the sheet, then where it sits in the 800 x 1280 drawing (printed by cut_parts.py)
   const SHEET = [1200, 920];
   const PARTS = {
-    legs: [0, 0, 593, 521, 70, 737], head: [597, 0, 516, 493, 20, 33], armL: [0, 525, 362, 267, -95, 522],
+    legs: [0, 0, 593, 521, 70, 737], head: [597, 0, 519, 503, 52, 22], armL: [0, 525, 362, 267, -95, 522],
     armR: [366, 525, 320, 277, 430, 497], torso: [690, 525, 281, 364, 226, 461], tail: [975, 525, 213, 353, 513, 674],
   };
   const ART = .72;  // stage units per pixel of the drawing. The stage is about 1080 x 980 units.
@@ -110,6 +110,7 @@
       const g = c.createLinearGradient(0, 0, w, h); g.addColorStop(0, '#bfe9fa'); g.addColorStop(1, '#4fc0ea');
       plate(c, w, h, 24, g, '#e2f6fd');
     }],
+    portrait: [360, 380, c => c.drawImage(art.wave, 40, 10, 720, 760, 0, 0, 360, 380)],  // waving, cut off at the foot of the photo
     shop: [256, 136, card('bag', 'Online shop', 'Sell day and night')],
     bookings: [256, 136, card('date', 'Bookings', 'Into your calendar', dark)],
     google: [256, 136, card('pin', 'Google listing', 'Found on the map')],
@@ -119,7 +120,7 @@
       round(c, w / 2 - 28, 20, 56, 9, 5); c.fillStyle = DARK; c.fill();
       word(c, 'Easy to find.', 26, 78, 23); word(c, 'Easy to book.', 26, 105, 23);
       round(c, 26, 126, w - 52, 106, 14); c.fillStyle = '#8fd8f3'; c.fill();
-      c.drawImage(art.parts, ...PARTS.head.slice(0, 4), 52, 128, 104, 100);
+      c.drawImage(art.wave, 30, 10, 740, 530, 33, 134, 137, 98);
       round(c, 26, 248, w - 52, 46, 12); c.fillStyle = INK; c.fill(); word(c, 'Book a time', w / 2, 278, 20, '#fff', 600, 'center');
       ['Call', 'Directions'].forEach((t, i) => { round(c, 26 + i * 64, 308, i ? 84 : 56, 40, 10); c.fillStyle = '#dfe2e6'; c.fill(); word(c, t, 26 + i * 64 + (i ? 42 : 28), 334, 16, INK, 550, 'center'); });
     }],
@@ -192,7 +193,7 @@
   };
   const limb = (id, x, y, z, s, more) => {
     const [, , w, h] = PARTS[id];
-    return pose(id, 'parts', x, y, z, w * ART * s, h * ART * s, {pic: id, relief: 78 * s, ...more});
+    return pose(id, 'parts', x, y, z, w * ART * s, h * ART * s, {pic: id, relief: (id === 'head' ? 44 : 78) * s, ...more});
   };
   // how far each part travels when he comes apart: x, y, z, turn
   const APART = {
@@ -222,7 +223,8 @@
         ...(p < .5 ? [ui('phone', mix(250, 425, p), mix(-60, -150, p), mix(-70, 150, p), {ry: Math.sin(p * Math.PI) * 24})] : []),
         ui('window', -55, 55, 0),
         ui('photo', 180, 95, 40),
-        limb('head', 180, 125, 78, .87, {rz: mix(-3, 3, h)}),
+        ui('portrait', 180, 120, 46, {deep: 0, shadow: 0}),
+        limb('head', 135.7, 178.2, 47, .5 / ART, {relief: 0, ghost: 1}),  // where his travelling head lands: exactly over the portrait
         ui('button', -344, -100, 34),
         ui('shop', -352, -240, 62), ui('bookings', -78, -240, 62), ui('google', 196, -240, 62),
         ...(p >= .5 ? [ui('phone', mix(250, 425, p), mix(-60, -150, p), mix(-70, 150, p), {ry: Math.sin(p * Math.PI) * 24})] : []),
@@ -237,7 +239,7 @@
       const tick = (id, k, px, py) => done(k) > .01 ? [ui('tick', px, py, 90, {id, s: done(k), shadow: 0, deep: 0, extra: 1})] : [];
       return [
         ui('lines', 0, 0, -30, {deep: 0, shadow: 0, loose: 1}),
-        limb('head', 0, 250, 70, .75, {rz: mix(6, -6, part(t, .6, 1.5))}),
+        limb('torso', 14, 71, 10, .7), limb('head', -14, 257, 50, .7, {rz: mix(2.5, -2.5, part(t, .6, 1.5))}),
         limb('armL', -318, -34, 60, 1, {rz: -4 + 6 * Math.sin(Math.PI * part(t, 0, .5))}),
         limb('armR', 318, -34, 60, 1, {rz: 4 - 6 * Math.sin(Math.PI * part(t, 1.7, 2.4))}),
         ui('enquiry', -392, 200, 40, {s: pop(0)}), ui('reply', 0, -62, 40, {s: pop(.85)}), ui('approve', 392, 200, 40, {s: pop(1.85)}),
@@ -275,7 +277,7 @@
     {panels: () => [pose('wave', 'wave', 0, 6, 0, 800 * ART, 1280 * ART, {pic: 'wave'})], floor: 1, yaw: h => mix(6, 0, h)},
   ];
   // parts that travel in one piece instead of breaking up, by change
-  const KEEP = {1: ['head'], 2: ['head']};
+  const KEEP = {1: ['head'], 2: ['head'], 3: ['torso']};
 
   /* ---------- WebGL ---------- */
 
@@ -426,7 +428,7 @@
   const cut = (list, size) => {
     const chips = [];
     for (const p of list) {
-      if (p.extra || p.loose) continue;
+      if (p.extra || p.loose || p.ghost) continue;
       const {r, u} = frame(p), uv = rectOf(p), pix = pixels[p.tex];
       const cols = Math.max(1, Math.round(p.w / size)), rows = Math.max(1, Math.round(p.h / size));
       for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) {
@@ -583,7 +585,7 @@
     begin(); gl.disable(gl.DEPTH_TEST);
     const ground = mix(A.floor || 0, B.floor || 0, e);
     if (ground > .01) shadow([4, -434, 0], [290, 0, 0], [0, 34, -120], 50, ground * .8);
-    if (hold) { for (const p of A.panels(h)) drawFlat(p); return k; }
+    if (hold) { for (const p of A.panels(h)) if (!p.ghost) drawFlat(p); return k; }
     if (k === 0) { for (const p of skunkie(t)) drawFlat(p); return t < .5 ? 0 : 1; }
     // mid-change: loose things fade, chips fly, kept parts travel whole
     const from = A.panels(1), to = B.panels(0), keep = KEEP[k] || [];

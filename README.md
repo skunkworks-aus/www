@@ -33,7 +33,7 @@ As the page scrolls, Skunkie comes apart along his joints and his pieces rebuild
 
 - `explore.js` draws the stage in plain WebGL 2 with no libraries and no build step. `SCENES` holds what each scene shows and where; `DRAW` holds the small interface pictures (words included); `KEEP` lists parts that travel whole instead of breaking into chips.
 - The page scrolls normally. If a visitor stops halfway through a change, the change finishes by itself; the page is never scrolled for them.
-- `assets/explore/parts.webp` (the cut-out parts) and `parts-depth.webp` (their height map) come from `scripts/explore/cut_parts.py`, which takes his build from `assets/skunkie/skunkie-wave@2x.webp` and his open hands and tilted head from `skunkie-shrug@2x.webp` (scaled up, because that drawing is too tall and thin). It prints the `PARTS` table that `explore.js` needs; keep the two in step.
+- `assets/explore/parts.webp` (the cut-out parts) and `parts-depth.webp` (their height map) come from `scripts/explore/cut_parts.py`, which takes his smile and build from `assets/skunkie/skunkie-wave@2x.webp` and his open hands from `skunkie-shrug@2x.webp` (scaled up, because that drawing is too tall and thin). It prints the `PARTS` table that `explore.js` needs; keep the two in step.
 - With reduced motion, no script or no WebGL 2, each section shows a picture instead (`assets/explore/still-0.webp` to `still-6.webp`). They are captures of the scenes, so retake them if a scene changes.
 
 ## Sign in, account dashboard and sales CRM (`account/`)
