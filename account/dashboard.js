@@ -68,7 +68,7 @@ function support() {
     button.disabled = true; error.textContent = '';
     try {
       await api('support', { method: 'POST', body: { topic: form.topic.value, message: form.message.value, phone: form.phone.value } });
-      form.reset(); result.textContent = 'Sent. Luca will get back to you, usually within one business day.'; result.hidden = false;
+      form.reset(); result.textContent = 'Sent. We will get back to you, usually within one business day.'; result.hidden = false;
     } catch (e) { error.textContent = e.message; }
     finally { button.disabled = false; }
   });

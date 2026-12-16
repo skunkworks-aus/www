@@ -27,7 +27,7 @@ const CHOICE_SETS = [
     ['I have a question', 'services.html#faq'],
   ]},
   {ask: 'Hmm, maybe one of these?', choices: [
-    ['Meet Luca', 'about.html'],
+    ['About us', 'about.html'],
     ['Shop the store', 'https://store.skunkworksau.com/'],
     ['Join the team', 'careers/sales.html'],
   ]},
