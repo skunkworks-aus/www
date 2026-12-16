@@ -8,7 +8,8 @@ export const CONFIG = {
   // The "Skunkworks website sign-in" app registration (forms-api SETUP.md section 7a). Empty = Microsoft sign-in is off.
   clientId: '0f3909fb-95c6-41ba-974f-1b4a40883156',
   staffTenant: 'f7f0604a-e2ff-497c-bf84-b55067aad631',
-  graphScope: 'https://graph.microsoft.com/Sites.ReadWrite.All https://graph.microsoft.com/User.Read offline_access'
+  graphScope: 'https://graph.microsoft.com/Sites.ReadWrite.All https://graph.microsoft.com/User.Read offline_access',
+  profileScope: 'https://graph.microsoft.com/User.Read offline_access'
 };
 
 const SESSION = 'skw.session';
@@ -124,17 +125,18 @@ export async function finishMicrosoft() {
   return pending.next === 'crm.html' ? 'crm.html' : 'dashboard.html';
 }
 
-// An access token for Microsoft Graph with SharePoint access, as the signed-in person. Kept in memory only.
-let graphToken = null;
-export async function getGraphToken() {
-  if (graphToken && graphToken.expires > Date.now() + 60000) return graphToken.value;
+// An access token for Microsoft Graph as the signed-in person: SharePoint access unless a smaller scope is asked for.
+// Kept in memory only.
+const graphTokens = {};
+export async function getGraphToken(scope = CONFIG.graphScope) {
+  if (graphTokens[scope]?.expires > Date.now() + 60000) return graphTokens[scope].value;
   const saved = store.get(MICROSOFT);
   if (!saved?.refresh) throw Object.assign(new Error('Sign in with your Skunkworks Microsoft account to use the CRM.'), { needsMicrosoft: true });
   try {
-    const tokens = await tokenRequest(saved.tenant, { grant_type: 'refresh_token', refresh_token: saved.refresh, scope: CONFIG.graphScope });
+    const tokens = await tokenRequest(saved.tenant, { grant_type: 'refresh_token', refresh_token: saved.refresh, scope });
     store.set(MICROSOFT, { ...saved, refresh: tokens.refresh_token || saved.refresh });
-    graphToken = { value: tokens.access_token, expires: Date.now() + tokens.expires_in * 1000 };
-    return graphToken.value;
+    graphTokens[scope] = { value: tokens.access_token, expires: Date.now() + tokens.expires_in * 1000 };
+    return tokens.access_token;
   } catch (error) {
     if (/invalid_grant|interaction_required|consent_required/.test(error.code || '')) store.drop(MICROSOFT);
     throw Object.assign(new Error('Your Microsoft sign-in has expired. Please sign in with Microsoft again.'), { needsMicrosoft: true });
