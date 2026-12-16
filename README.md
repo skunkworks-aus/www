@@ -27,6 +27,15 @@ Skunkie, the mascot, is drawn with WebGL from the original rendered artwork. `as
 
 `skunkie.js` is `scripts/skunkie/main.mjs` minified (plain WebGL, no libraries), because the CSP only allows same-origin scripts and the site has no build step. To rebuild after editing `main.mjs`: `npm i --no-save esbuild && node scripts/skunkie/build.mjs`.
 
+## Explore Skunkworks (`explore.html`)
+
+As the page scrolls, Skunkie comes apart along his joints and his pieces rebuild into each service: his face fronts a website, his hands run the automation, his core holds the custom software together, his feet stand on the managed IT. At the end he is whole again and waves.
+
+- `explore.js` draws the stage in plain WebGL 2 with no libraries and no build step. `SCENES` holds what each scene shows and where; `DRAW` holds the small interface pictures (words included); `KEEP` lists parts that travel whole instead of breaking into chips.
+- The page scrolls normally. If a visitor stops halfway through a change, the change finishes by itself; the page is never scrolled for them.
+- `assets/explore/parts.webp` (the cut-out parts) and `parts-depth.webp` (their height map) come from `scripts/explore/cut_parts.py`, which cuts `assets/skunkie/skunkie-shrug@2x.webp`. It prints the `PARTS` table that `explore.js` needs; keep the two in step.
+- With reduced motion, no script or no WebGL 2, each section shows a picture instead (`assets/explore/still-0.webp` to `still-6.webp`). They are captures of the scenes, so retake them if a scene changes.
+
 ## Sign in, account dashboard and sales CRM (`account/`)
 
 - The person icon in the header is the **Sign in** button (`data-account-link`). `header.js` switches it to the dashboard and shows the person's initial when a session is saved in this browser.
