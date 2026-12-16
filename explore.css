@@ -24,24 +24,31 @@
 
 /* The stage: four layers in 3D, pulled apart by --xp-split, turned by --xp-turn */
 .xp-stage{position:relative;width:min(100%,480px);aspect-ratio:4/5;perspective:1400px}
-.xp-rig{position:absolute;inset:0;transform-style:preserve-3d;transform:rotateX(calc(var(--xp-split)*8deg)) rotateY(calc(var(--xp-turn)*1deg - var(--xp-split)*28deg));transition:transform .2s linear}
+.xp-rig{position:absolute;inset:0;transform-style:preserve-3d;transform:rotateX(calc(var(--xp-split)*4deg)) rotateY(calc(var(--xp-turn)*.2deg));transition:transform .2s linear}
 .xp-layer{position:absolute;left:50%;top:50%;width:62%;height:auto;aspect-ratio:400/640;translate:-50% -50%;transform:translateZ(calc(var(--z)*var(--xp-split)*1px));transition:opacity .5s,filter .5s;backface-visibility:visible}
-.xp-photo{--z:120;filter:drop-shadow(0 20px 40px #0008)}
-.xp-xray{--z:20;opacity:calc(var(--xp-split)*.9)}
-.xp-lines{--z:-80;opacity:calc(var(--xp-split))}
-.xp-frame{--z:-170;width:88%;aspect-ratio:4/5;border:1px solid #e1f2ff88;border-radius:10px;background:linear-gradient(135deg,#22bcea14,transparent 60%);opacity:calc(.25 + var(--xp-split)*.75)}
+.xp-photo{--z:170;transition:opacity .5s}
+/* Skunkie comes apart: five pieces of the same picture, each cut out and pushed away from the middle by --xp-split */
+.xp-part{position:absolute;inset:0;width:100%;height:100%;filter:drop-shadow(0 14px 26px #0009);transform:translate(calc(var(--dx,0)*var(--xp-split)*var(--xp-spread,1)*1%),calc(var(--dy,0)*var(--xp-split)*var(--xp-spread,1)*1%)) rotate(calc(var(--dr,0)*var(--xp-split)*1deg));transition:transform .2s linear}
+.xp-part-head{clip-path:polygon(0 0,100% 0,100% 53%,0 53%);--dy:-19;--dr:-5}
+.xp-part-body{clip-path:polygon(28% 53%,72% 53%,72% 77.5%,28% 77.5%);--dy:-1}
+.xp-part-arm-l{clip-path:polygon(0 53%,28% 53%,28% 80%,0 80%);--dx:-30;--dy:3;--dr:-16}
+.xp-part-arm-r{clip-path:polygon(72% 53%,100% 53%,100% 100%,72% 100%);--dx:32;--dy:4;--dr:14}
+.xp-part-legs{clip-path:polygon(0 80%,28% 80%,28% 77.5%,72% 77.5%,72% 100%,0 100%);--dy:15}
+.xp-xray{--z:-40;opacity:calc(var(--xp-split)*.3)}
+.xp-lines{--z:-140;opacity:calc(var(--xp-split)*.45)}
+.xp-frame{--z:-220;width:88%;aspect-ratio:4/5;border:1px solid #e1f2ff88;border-radius:10px;background:linear-gradient(135deg,#22bcea14,transparent 60%);opacity:calc(.25 + var(--xp-split)*.75)}
 .xp-frame::before,.xp-frame::after{content:'';position:absolute;width:14px;height:14px;border:2px solid var(--brand-blue)}
 .xp-frame::before{left:-2px;top:-2px;border-right:0;border-bottom:0}
 .xp-frame::after{right:-2px;bottom:-2px;border-left:0;border-top:0}
-.xp-grid{--z:-250;width:88%;aspect-ratio:4/5;border:1px dashed #e1f2ff40;border-radius:10px;background-image:radial-gradient(#e1f2ff55 1px,transparent 1.5px);background-size:18px 18px;opacity:calc(var(--xp-split)*.8)}
+.xp-grid{--z:-320;width:88%;aspect-ratio:4/5;border:1px dashed #e1f2ff40;border-radius:10px;background-image:radial-gradient(#e1f2ff55 1px,transparent 1.5px);background-size:18px 18px;opacity:calc(var(--xp-split)*.8)}
 :root[data-theme=light] .xp-frame,:root[data-theme=light] .xp-grid{border-color:#0a78a866;background-image:radial-gradient(#0a78a840 1px,transparent 1.5px)}
 :root[data-theme=light] .xp-lines{filter:invert(1)}
 
 /* Which layer leads in each chapter */
 .xp-stage[data-chapter="1"] .xp-photo{opacity:1}
-.xp-stage[data-chapter="2"] .xp-photo{opacity:.35}
+.xp-stage[data-chapter="2"] .xp-photo{opacity:1}
 .xp-stage[data-chapter="2"] .xp-xray{opacity:1;filter:drop-shadow(0 0 24px #22bcea88)}
-.xp-stage[data-chapter="3"] .xp-photo,.xp-stage[data-chapter="3"] .xp-xray{opacity:.15}
+.xp-stage[data-chapter="3"] .xp-photo{opacity:.55}
 .xp-stage[data-chapter="3"] .xp-lines{filter:drop-shadow(0 0 10px #e1f2ffaa)}
 .xp-stage[data-chapter="4"] .xp-photo{opacity:.85}
 
@@ -61,6 +68,7 @@
 /* Phones: Skunkie on top, words scroll under him */
 @media(max-width:800px){
  .xp-journey{grid-template-columns:1fr;padding:0 6%}
+ .xp-part{--xp-spread:.6}
  .xp-sticky{grid-column:1;top:64px;height:38svh;z-index:1;background:linear-gradient(var(--site-bg) 85%,transparent)}
  .xp-chapters{grid-column:1;grid-row:2}
  .xp-chapter{min-height:85svh;justify-content:flex-start;padding:4svh 0 40px}
