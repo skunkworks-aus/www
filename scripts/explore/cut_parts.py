@@ -1,7 +1,9 @@
 """Cut Skunkie into parts for explore.html.
 
-Follows the real seams in assets/skunkie/skunkie-shrug@2x.webp, paints the sockets that were hidden behind
-a neighbouring part, and packs everything into one sheet:
+His build (chest, legs, tail) comes from assets/skunkie/skunkie-wave@2x.webp, which has Skunkie's proper proportions.
+His open hands and tilted head come from skunkie-shrug@2x.webp, where he is drawn too tall and thin, so they are
+scaled up to fit that build. Every cut follows a real seam, the sockets hidden behind a neighbouring part are
+painted in, and everything is packed into one sheet:
   assets/explore/parts.webp        colour
   assets/explore/parts-depth.webp  a soft height map, so parts have volume when they turn
 Prints the PARTS table that explore.js needs. Run: python3 scripts/explore/cut_parts.py  (needs pillow numpy opencv-python)
@@ -12,7 +14,8 @@ import numpy as np
 from PIL import Image
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'assets')
-art = np.array(Image.open(os.path.join(ROOT, 'skunkie/skunkie-shrug@2x.webp')).convert('RGBA')).astype(np.float32)
+load = lambda name: np.array(Image.open(os.path.join(ROOT, 'skunkie', name)).convert('RGBA')).astype(np.float32)
+art, body = load('skunkie-shrug@2x.webp'), load('skunkie-wave@2x.webp')
 H, W = art.shape[:2]
 # heal a scratch at the corner of his smile that is in the source render
 scratch = np.zeros((H, W), np.uint8)
@@ -42,25 +45,20 @@ def area(*runs):
     cv2.fillPoly(m, [np.round(pts * SS).astype(np.int32)], 255)
     return cv2.resize(m, (W, H), interpolation=cv2.INTER_AREA).astype(np.float32) / 255
 
-
+# seams in the shrug drawing
 CHIN = curve([(200, 462), (300, 452), (345, 449), (368, 446), (380, 448.5), (400, 451.5), (420, 450), (440, 445), (455, 436.5), (467, 423.5), (473, 415.5), (478, 415.5), (484, 424)])
 SEAM_R = curve([(524, 440), (519, 449), (509, 455), (500, 465), (495, 480), (492.5, 500), (493.5, 520), (497, 540), (503, 555), (511, 566), (518.5, 573), (520.5, 590), (521, 610), (524, 640)])
 SEAM_L = curve([(340, 455), (335, 464), (329, 476), (322.5, 495), (317.5, 515), (314.5, 535), (312.5, 560), (314.5, 580), (319.5, 600), (326.5, 610), (327, 640)])
-WAIST = curve([(328, 690), (336.5, 698), (341, 708), (348.5, 725), (360, 744), (374, 757), (390, 761.5), (407, 758.5), (423, 748), (438, 734.5), (458, 717), (475, 705.5), (484, 697)])
-TAIL = curve([(545, 780), (547.5, 796), (550.5, 815), (553, 830), (556.5, 860), (558, 892), (565, 903), (571, 919), (573.5, 935), (575, 946), (585.5, 964), (596, 988), (604.5, 1008), (613, 1026)])
-
-masks = {
-    'head': area(CHIN, [(700, 424), (700, 0), (0, 0), (0, 462)]),
-    'torso': area([(340, 455)], CHIN[24:], [(500, 424), (524, 440)], SEAM_R, [(524, 690), (484, 702)], WAIST[::-1], SEAM_L[::-1]),
-    'armL': area(SEAM_L, [(327, 700), (0, 700), (0, 454), (330, 454)]),
-    'armR': area(SEAM_R, [(524, 700), (800, 700), (800, 440)]),
-    'legs': area(WAIST, [(545, 697)], TAIL, [(613, 1030), (700, 1030), (700, 1280), (0, 1280), (0, 690)]),
-    'tail': area(TAIL, [(800, 1026), (800, 700), (545, 700)]),
-}
+# seams in the waving drawing
+JAW = curve([(240, 470), (252, 482), (270, 497), (283, 507), (300, 516), (324, 522.5), (345, 520.5), (365, 512), (380, 500), (391, 486), (397, 474)])
+PLATE_R = curve([(474, 494), (465, 500), (455, 506), (447, 515), (439.5, 528), (435, 548), (433.5, 562), (434.5, 578), (437.5, 592), (443, 606), (451, 622), (461, 635), (471, 642.5), (480, 645), (489, 642), (495, 632), (499, 614), (503, 604)])
+PLATE_L = curve([(243, 540), (239, 549), (233, 566), (229.5, 590), (228.5, 610), (229, 630), (231.5, 648), (236, 664), (241.5, 679), (248, 692), (257, 705), (265, 714), (267, 726), (270, 748)])
+WAIST = curve([(270, 748), (277, 757), (280.5, 769), (282.5, 783), (288, 797), (297, 809), (308, 817.5), (320, 821.5), (332, 821.5), (345, 819), (361, 810), (379, 796), (399, 780), (419, 765), (438, 755), (450, 750)])
+TAIL = curve([(508, 796), (514, 808), (519, 822), (523, 838), (526, 856), (528, 872), (530, 888), (531, 908), (531, 924), (535, 935), (540, 947), (544, 957), (552, 970), (562, 985), (574, 1005), (586, 1026)])
 
 
-def layer(mask):
-    out = art.copy()
+def layer(source, mask):
+    out = source.copy()
     out[..., 3] *= mask
     return out
 
@@ -93,28 +91,47 @@ def socket(cx, cy, rx, ry, angle=0, ring=True, depth=0, direction=(0, 1)):
     return cv2.resize(img, (W, H), interpolation=cv2.INTER_AREA)
 
 
+
 def cup():
     """Inside of the hip ring, where the waist sits."""
-    m = area(WAIST[10:-8], [(478, 705)], curve([(478, 705), (445, 694), (408, 690), (370, 692), (338, 699)]))
-    y = np.linspace(0, 1, H)[:, None]
-    shade = 16 + 30 * np.clip((np.arange(H)[:, None] - 690) / 75, 0, 1)
+    m = area(WAIST[14:-12], [(438, 755)], curve([(438, 755), (402, 741), (360, 741), (316, 751), (277, 769)]))
+    shade = 16 + 30 * np.clip((np.arange(H)[:, None] - 745) / 80, 0, 1)
     img = np.zeros((H, W, 4), np.float32)
     img[..., :3] = shade[..., None]
     img[..., 3] = m * 255
-    return over(socket(408, 722, 42, 11, -2), img)
+    return over(socket(350, 778, 48, 12, -7), img)
 
+
+# The stage is wider than the drawings: open arms need room on both sides
+PAD, WIDE = 200, 1200
+
+
+def place(img, scale=1, at=(0, 0), to=(0, 0)):
+    """Scale a layer so that point `at` in it lands on point `to` in the waving drawing."""
+    flat = img.copy()
+    flat[..., :3] *= flat[..., 3:] / 255
+    m = np.float32([[scale, 0, to[0] - at[0] * scale + PAD], [0, scale, to[1] - at[1] * scale]])
+    out = np.clip(cv2.warpAffine(flat, m, (WIDE, H), flags=cv2.INTER_CUBIC if scale != 1 else cv2.INTER_NEAREST), 0, 255)
+    out[..., :3] = np.clip(out[..., :3] * 255 / np.maximum(out[..., 3:], 1), 0, 255)
+    return out
+
+
+# his fist covers a sliver of the chest plate in the waving drawing: fill it from the plate around it
+fist = np.zeros((H, W), np.uint8)
+fist[636:694, 226:250] = ((body[636:694, 226:250, :3].mean(-1) < 150) * 255).astype(np.uint8)
+body[..., :3] = cv2.inpaint(body[..., :3].astype(np.uint8), cv2.dilate(fist, np.ones((5, 5), np.uint8)), 5, cv2.INPAINT_TELEA)
 
 parts = {
-    'tail': over(layer(masks['tail']), socket(561, 862, 15, 55, -5, ring=False, depth=9, direction=(1, 0))),
-    'legs': over(layer(masks['legs']), cup()),
-    'armL': over(layer(masks['armL']), socket(320, 528, 19, 57, 9)),
-    'armR': layer(masks['armR']),
-    'torso': over(over(layer(masks['torso']), socket(430, 416, 43, 15, -20, depth=34, direction=(-.25, 1))),
-                  socket(510, 515, 19, 47, -6)),
-    'head': layer(masks['head']),
+    'tail': place(over(layer(body, area(TAIL, [(800, 1030), (800, 640), (508, 640)])), socket(540, 876, 15, 56, -4, ring=False, depth=9, direction=(1, 0)))),
+    'legs': place(over(layer(body, area(WAIST, [(508, 750)], TAIL, [(586, 1030), (700, 1030), (700, 1280), (0, 1280), (0, 840), (205, 797), (226, 780), (243, 770), (262, 764)])), cup())),
+    'torso': place(over(over(layer(body, area([(243, 480)], JAW[12:], [(440, 474), (474, 486)], PLATE_R, [(540, 604), (540, 750), (450, 750)], WAIST[::-1], PLATE_L[::-1])),
+                             socket(352, 484, 49, 17, -15, depth=44, direction=(-.2, 1))), socket(470, 573, 31, 71, -11))),
+    'armL': place(over(layer(art, area(SEAM_L, [(327, 700), (0, 700), (0, 454), (330, 454)])), socket(320, 528, 19, 57, 9)), 1.16, (312.5, 560), (230, 640)),
+    'armR': place(layer(art, area(SEAM_R, [(524, 700), (800, 700), (800, 440)])), 1.16, (492.5, 500), (433, 560)),
+    'head': place(layer(art, area(CHIN, [(700, 424), (700, 0), (0, 0), (0, 462)])), 1.14, (430, 452), (345, 524)),
 }
 
-SIZE, TALL = 1048, 960
+SIZE, TALL = 1200, 920
 sheet = np.zeros((TALL, SIZE, 4), np.float32)
 depth = np.zeros((TALL, SIZE), np.float32)
 table, shelves = {}, {}
@@ -129,17 +146,17 @@ for name in ('legs', 'head', 'armL', 'armR', 'torso', 'tail'):
     img[..., 3] *= near
     ys, xs = np.where(img[..., 3] > 0)
     x0, x1, y0, y1 = xs.min() - 2, xs.max() + 3, ys.min() - 2, ys.max() + 3
-    x0, y0, x1, y1 = max(0, x0), max(0, y0), min(W, x1), min(H, y1)
+    x0, y0, x1, y1 = max(0, x0), max(0, y0), min(WIDE, x1), min(H, y1)
     w, h = x1 - x0, y1 - y0
     if x + w > SIZE:
         x, y, shelf = 0, y + shelf + 4, 0
     cut = img[y0:y1, x0:x1]
     solid = np.pad((cut[..., 3] > 128).astype(np.uint8), 1)
     d = cv2.distanceTransform(solid, cv2.DIST_L2, 5)[1:-1, 1:-1]
-    d = np.sqrt(1 - (1 - np.clip(d / 70, 0, 1)) ** 2)
+    d = np.sqrt(1 - (1 - np.clip(d / 78, 0, 1)) ** 2)
     if name == 'head':  # his nose comes forward
         gy, gx = np.mgrid[y0:y1, x0:x1]
-        d = d * .62 + .38 * np.exp(-(((gx - 408) / 62) ** 2 + ((gy - 362) / 62) ** 2)) * (d > 0)
+        d = d * .62 + .38 * np.exp(-(((gx - PAD - 322) / 70) ** 2 + ((gy - 421) / 70) ** 2)) * (d > 0)
     d = cv2.GaussianBlur(d, (0, 0), 7)
     # fill colour outwards under transparent pixels, so smaller mip levels do not get dark edges
     rgb = cut[..., :3].copy(); a = cut[..., 3:] / 255
@@ -150,10 +167,10 @@ for name in ('legs', 'head', 'armL', 'armR', 'torso', 'tail'):
     cut = np.concatenate([np.clip(num / np.maximum(den, 1e-3), 0, 255), cut[..., 3:]], -1)
     sheet[y:y + h, x:x + w] = cut
     depth[y:y + h, x:x + w] = d * 255
-    table[name] = [int(x), int(y), int(w), int(h), int(x0), int(y0)]
+    table[name] = [int(x), int(y), int(w), int(h), int(x0) - PAD, int(y0)]
     x += w + 4
     shelf = max(shelf, h)
 out = os.path.join(ROOT, 'explore')
 Image.fromarray(np.clip(sheet, 0, 255).astype(np.uint8)).save(os.path.join(out, 'parts.webp'), quality=90, method=6, exact=True)
-Image.fromarray(depth.astype(np.uint8)).resize((260, 240), Image.LANCZOS).save(os.path.join(out, 'parts-depth.webp'), quality=80, method=6)
+Image.fromarray(depth.astype(np.uint8)).resize((300, 230), Image.LANCZOS).save(os.path.join(out, 'parts-depth.webp'), quality=80, method=6)
 print(json.dumps(table), y + shelf)

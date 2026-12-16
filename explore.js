@@ -32,11 +32,11 @@
 
   /* ---------- The pictures ---------- */
 
-  // name: [x, y, width, height] in the sheet, then [x, y] in the original 800 x 1280 drawing (printed by cut_parts.py)
-  const SHEET = [1048, 960];
+  // name: [x, y, width, height] in the sheet, then where it sits in the 800 x 1280 drawing (printed by cut_parts.py)
+  const SHEET = [1200, 920];
   const PARTS = {
-    legs: [0, 0, 521, 570, 138, 688], head: [525, 0, 452, 432, 145, 22], armL: [0, 574, 311, 231, 33, 458],
-    armR: [315, 574, 276, 239, 490, 446], torso: [595, 574, 223, 371, 310, 393], tail: [822, 574, 213, 322, 543, 705],
+    legs: [0, 0, 593, 521, 70, 737], head: [597, 0, 516, 493, 20, 33], armL: [0, 525, 362, 267, -95, 522],
+    armR: [366, 525, 320, 277, 430, 497], torso: [690, 525, 281, 364, 226, 461], tail: [975, 525, 213, 353, 513, 674],
   };
   const ART = .72;  // stage units per pixel of the drawing. The stage is about 1080 x 980 units.
   const WHITE = '#eceef0', INK = '#17181b', DARK = '#1d1f23', BLUE = '#14b4f0', DEEP = '#08749e';
@@ -196,14 +196,14 @@
   };
   // how far each part travels when he comes apart: x, y, z, turn
   const APART = {
-    tail: [118, -10, -90, -9], legs: [0, -66, 10, 0], armL: [-104, 0, 70, 7], torso: [0, 0, 0, 0], armR: [104, 0, 70, -7], head: [0, 62, 110, 3],
+    tail: [128, -34, -90, -9], legs: [0, -62, 10, 0], armL: [-84, 4, 70, 6], torso: [0, 0, 0, 0], armR: [100, 4, 70, -6], head: [0, 62, 110, 3],
   };
   const skunkie = k => {
     const s = mix(1, .84, k);
     return Object.keys(APART).map((id, i) => {
       const [, , w, h, ax, ay] = PARTS[id], [dx, dy, dz, turn] = APART[id];
       const e = out(part(k, i * .03, .85 + i * .03));
-      return limb(id, ((ax + w / 2 - 400) * ART + dx * e) * s, ((640 - ay - h / 2) * ART + dy * e) * s + 6, dz * e, s, {rz: turn * e});
+      return limb(id, ((ax + w / 2 - 385) * ART + dx * e) * s, ((640 - ay - h / 2) * ART + dy * e) * s + 6, dz * e, s, {rz: turn * e});
     });
   };
   const along = ([a, b, c, d], t) => [0, 1].map(i => {
@@ -222,7 +222,7 @@
         ...(p < .5 ? [ui('phone', mix(250, 425, p), mix(-60, -150, p), mix(-70, 150, p), {ry: Math.sin(p * Math.PI) * 24})] : []),
         ui('window', -55, 55, 0),
         ui('photo', 180, 95, 40),
-        limb('head', 180, 125, 78, .98, {rz: mix(-3, 3, h)}),
+        limb('head', 180, 125, 78, .87, {rz: mix(-3, 3, h)}),
         ui('button', -344, -100, 34),
         ui('shop', -352, -240, 62), ui('bookings', -78, -240, 62), ui('google', 196, -240, 62),
         ...(p >= .5 ? [ui('phone', mix(250, 425, p), mix(-60, -150, p), mix(-70, 150, p), {ry: Math.sin(p * Math.PI) * 24})] : []),
@@ -237,9 +237,9 @@
       const tick = (id, k, px, py) => done(k) > .01 ? [ui('tick', px, py, 90, {id, s: done(k), shadow: 0, deep: 0, extra: 1})] : [];
       return [
         ui('lines', 0, 0, -30, {deep: 0, shadow: 0, loose: 1}),
-        limb('head', 0, 250, 70, .84, {rz: mix(6, -6, part(t, .6, 1.5))}),
-        limb('armL', -318, -34, 60, 1.16, {rz: -4 + 6 * Math.sin(Math.PI * part(t, 0, .5))}),
-        limb('armR', 318, -34, 60, 1.16, {rz: 4 - 6 * Math.sin(Math.PI * part(t, 1.7, 2.4))}),
+        limb('head', 0, 250, 70, .75, {rz: mix(6, -6, part(t, .6, 1.5))}),
+        limb('armL', -318, -34, 60, 1, {rz: -4 + 6 * Math.sin(Math.PI * part(t, 0, .5))}),
+        limb('armR', 318, -34, 60, 1, {rz: 4 - 6 * Math.sin(Math.PI * part(t, 1.7, 2.4))}),
         ui('enquiry', -392, 200, 40, {s: pop(0)}), ui('reply', 0, -62, 40, {s: pop(.85)}), ui('approve', 392, 200, 40, {s: pop(1.85)}),
         ui('saved', 0, -372, 30, {s: pop(2.75)}),
         ...tick('t1', 1.25, 136, 22), ...tick('t2', 2.05, 508, 278), ...tick('t3', 2.9, 214, -308),
@@ -254,7 +254,7 @@
         return ui(id, sx * (250 - (id === 'x') + o * 46), sy * (187 + o * 40), o * 120, {rz: sx * sy * o * 5, ry: -sx * o * 14});
       };
       const beat = Math.sin(Math.PI * part(h, .62, .9));
-      return [tool('quote', 0, -1, 1), tool('jobs', 1, 1, 1), tool('client', 2, -1, -1), tool('board', 3, 1, -1), limb('torso', 4, 0, 78, 1.24 + beat * .06)];
+      return [tool('quote', 0, -1, 1), tool('jobs', 1, 1, 1), tool('client', 2, -1, -1), tool('board', 3, 1, -1), limb('torso', 4, 0, 78, 1.1 + beat * .05)];
     }, yaw: h => mix(-10, 8, h), pitch: () => 4},
     // 5: everything underneath: five layers close up and his boots land on them
     {panels: h => {
@@ -269,7 +269,7 @@
       }
       const lift = (1 - ease(part(h, .22, .6))) * 46;
       const [, , , lh] = PARTS.legs;
-      return [...list, limb('legs', 0, top + lh * ART * 1.06 / 2 - 6 + lift, 10, 1.06, {contact: [0, top + 1, 20, 1 - lift / 70]})];
+      return [...list, limb('legs', 0, top + lh * ART * 1.14 / 2 - 6 + lift, 10, 1.14, {contact: [0, top + 1, 20, 1 - lift / 70]})];
     }, yaw: h => mix(-14, 12, h), pitch: () => 14},
     // 6: whole again
     {panels: () => [pose('wave', 'wave', 0, 6, 0, 800 * ART, 1280 * ART, {pic: 'wave'})], floor: 1, yaw: h => mix(6, 0, h)},
@@ -533,7 +533,7 @@
     gl.uniform1f(U.relief, 0);
     if (p.contact) {
       const [x, y, z, s] = p.contact;
-      shadow([x - 88, y, z], [135, 0, 0], [0, 0, -70], 30, s * .7 * fade); shadow([x + 92, y, z], [135, 0, 0], [0, 0, -70], 30, s * .7 * fade);
+      shadow([x - 122, y, z], [150, 0, 0], [0, 0, -72], 30, s * .7 * fade); shadow([x + 150, y, z], [140, 0, 0], [0, 0, -72], 30, s * .7 * fade);
       gl.uniform1f(U.relief, 0);
     }
     if (p.shadow) {
