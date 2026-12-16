@@ -67,3 +67,13 @@ main .offer-card:hover{color:var(--site-text)}
 .landing-local>.anchor-alias{position:absolute}
 @media(max-width:600px){.landing-services{padding-top:36px}}
 .security-panel>.button{margin-top:28px}
+
+/* Skunkie in the top section of inner pages (pose per page) */
+.page-intro.has-skunkie{padding-right:max(7%,min(34vw,380px))}
+.intro-skunkie{position:absolute;right:max(5%,calc((100% - 1280px)/2));bottom:0;width:auto;height:min(92%,380px);max-width:30vw;object-fit:contain;object-position:bottom;filter:drop-shadow(0 18px 30px #0007);pointer-events:none}
+.intro-skunkie-peek{bottom:-2px;height:min(70%,260px)}
+@media(max-width:800px){.page-intro.has-skunkie{padding-right:6%}.intro-skunkie{position:static;display:block;height:150px;max-width:none;margin:18px 0 -25px auto}}
+.site-search #search-empty{display:flex;align-items:center;gap:14px}
+.site-search #search-empty[hidden]{display:none}
+.search-shrug{width:64px;height:auto;flex:none}
+.explore-more{margin:22px 0 0;font-size:14px}.explore-more a{color:var(--brand-blue);font-weight:600}

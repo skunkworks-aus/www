@@ -18,18 +18,23 @@ const hit = stage?.querySelector('.skunkie-hit');
 const CHOICE_SETS = [
   {ask: 'Hi! What do you need?', choices: [
     ['A new website', 'websites.html'],
-    ['Automate my admin', 'automation.html'],
+    ['Explore Skunkworks', 'explore.html'],
     ['Talk to someone', 'contact.html'],
   ]},
   {ask: 'No worries. How about these?', choices: [
+    ['Automate my admin', 'automation.html'],
     ['Fix my computers and email', 'business-it.html'],
     ['A free tech check-up', 'checkup.html'],
-    ['I have a question', 'services.html#faq'],
   ]},
   {ask: 'Hmm, maybe one of these?', choices: [
     ['About us', 'about.html'],
     ['Shop the store', 'https://store.skunkworksau.com/'],
     ['Join the team', 'careers/sales.html'],
+  ]},
+  {ask: 'One more try. Any of these?', choices: [
+    ['Custom software', 'custom-software.html'],
+    ['I have a question', 'services.html#faq'],
+    ['Take the business tech survey', 'forms/business.html'],
   ]},
 ];
 let menu = null, opener = null, anchor = null, openedAt = 0, setIndex = 0;
