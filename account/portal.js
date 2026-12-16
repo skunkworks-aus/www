@@ -6,7 +6,7 @@
 export const CONFIG = {
   api: 'https://forms.skunkworksau.com/api/portal',
   // The "Skunkworks website sign-in" app registration (forms-api SETUP.md section 7a). Empty = Microsoft sign-in is off.
-  clientId: '',
+  clientId: '0f3909fb-95c6-41ba-974f-1b4a40883156',
   staffTenant: 'f7f0604a-e2ff-497c-bf84-b55067aad631',
   graphScope: 'https://graph.microsoft.com/Sites.ReadWrite.All https://graph.microsoft.com/User.Read offline_access'
 };
