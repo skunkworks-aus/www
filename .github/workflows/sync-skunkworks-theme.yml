@@ -35,7 +35,7 @@ jobs:
             curl --fail --location --silent --show-error --retry 3 "https://raw.githubusercontent.com/skunkworks-africa/theme/${THEME_SHA}/dist/${file}" -o "$file"
             test -s "$file"
           done
-      - uses: peter-evans/create-pull-request@271a8d0340265f705b14b6d32b9829c1cb33d45e # v7.0.8
+      - uses: peter-evans/create-pull-request@197560e40247a4a511e4a792e6dbcfbcabd37b03 # v8.1.4
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
           add-paths: styles.css,adaptive-shell.css,hero-chat.css,tokens.css
